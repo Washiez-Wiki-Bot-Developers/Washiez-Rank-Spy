@@ -208091,3 +208091,4 @@ ValueError: Username 'televathy' not found.
 2026-12-02 22:25:40,487 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-02 22:25:56,523 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-02 22:26:20,766 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-03 11:28:23,075 [bot.commands] ERROR: Failed to fetch role members: 429
