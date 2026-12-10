@@ -208192,3 +208192,12 @@ Traceback (most recent call last):
   File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/venv/lib/python3.14/site-packages/aiohttp/helpers.py", line 759, in __exit__
     raise asyncio.TimeoutError from exc_val
 TimeoutError
+2026-12-10 17:39:12,345 [bot] ERROR: Error fetching roles: ScopedRobloxPacer.wait_if_cooling() missing 1 required positional argument: 'bucket'
+2026-12-10 17:39:15,642 [bot] ERROR: ‼️ monitor_role_changes crashed: name 'RobloxPacer' is not defined
+Traceback (most recent call last):
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 533, in safe_monitor_wrapper
+    await monitor_role_changes(disallowed_rank_names)
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 378, in monitor_role_changes
+    pacer = RobloxPacer()
+            ^^^^^^^^^^^
+NameError: name 'RobloxPacer' is not defined. Did you mean: 'roblox_pacer'?
