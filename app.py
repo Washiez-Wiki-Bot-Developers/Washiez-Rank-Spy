@@ -1,6 +1,6 @@
 """
 # App.py
-Copyright (c) 2026 Rankspy (Washiez Variant) by Washiez Wiki: Bot Developers, 
+Copyright (c) 2026 Rankspy (Washiez Variant) by Washiez Wiki: Bot Developers,
 based on original work from MartinAstrea. Made with 🧼🫧 by WW:BD, Martin and MrT!
 
 Licensed under GNU LGPL 3.0 License until further revision.
@@ -14,50 +14,50 @@ Washiez-Wiki-Bot-Developers/Washiez-Rank-Spy
 :repository: https://github.com/Washiez-Wiki-Bot-Developers/Washiez-Rank-Spy
 
 ### Descriptions
-Main entry point for the Washiez Rank Spy bot. Initializes the bot, sets up configurations, 
+Main entry point for the Washiez Rank Spy bot. Initializes the bot, sets up configurations,
 and starts the main event loop. Handles command-line arguments and environment-specific settings.
-"""# pylint: disable-next=C0410
-import asyncio, os
+"""  # pylint: disable-next=C0410
+
+import asyncio
+from dataclasses import dataclass
 import json
 import logging
+import os
+import random
 import time
 from typing import cast
-import aiohttp
-
-import discord
-from discord.ext import commands
-import dotenv
-
-from discord_report_error_logs import DiscordErrorHandler
-from utils import safe_send, safe_send_and_pub, safe_reaction, safe_publish
-import special_patches
 
 from aiofiles import open as aiofiles_open
-
-import requests
+import aiohttp
+import discord
+from discord.ext import commands
+from discord_report_error_logs import DiscordErrorHandler
+import dotenv
+import logging_setup
+from roblox import RobloxUser
+import special_patches
+from utils import safe_publish, safe_reaction, safe_send, safe_send_and_pub
 
 asyncio.set_event_loop(asyncio.new_event_loop())
 
 intents = discord.Intents.default()
 intents.guilds = True
-# bot = commands.Bot(command_prefix="! ", intents=intents, reconnect=True)
+
+
 class TypedBot(commands.Bot):
     data: dict | list
-    
+
     ROLE_PROGRESS_LOCK: asyncio.Lock
     ROLE_PROGRESS: dict[str, dict[str, int | bool | float]]
-    roblox_limiter: "RobloxLimiter"
+    roblox_limiter: "RobloxLimiter"  # pyright: ignore[reportUndefinedVariable]
     data_store: "AsyncJSONStore"  # pyright: ignore[reportUndefinedVariable]
-    _process_single_user_delta: callable  # Type hint for the method attached later
+    _process_single_user_delta: callable  # type: ignore[valid-type]
 
     PRESENCE_UPDATE_INTERVAL: float = 10.0  # seconds
     _last_presence_update: float = 0.0  # Timestamp of last presence update
-    
-    error_channel_id = 1414253925917393037
 
+    error_channel_id = 1414253925917393037
     GROUP_ID = 10261023
-    
-    data_store: AsyncJSONStore
 
 
 global bot
@@ -66,10 +66,6 @@ intents.guilds = True
 bot = TypedBot(command_prefix="!wwbd ", intents=intents, reconnect=True)
 
 # Set up logging
-import logging_setup
-
-from roblox import RobloxUser
-
 logger: logging.Logger = logging_setup.setup_logging(
     rankspy_default_level=True,
     bot=bot,
@@ -78,7 +74,7 @@ logger: logging.Logger = logging_setup.setup_logging(
 logger = cast(logging.Logger, logger)
 
 # Avoid shadowing the module-level `logger` (which is annotated as logging.Logger).
-for name, logger_obj in logging.Logger.manager.loggerDict.items():
+for name, _logger_obj in logging.Logger.manager.loggerDict.items():
     if name.startswith("discord."):
         logging.getLogger(name).setLevel(logging.INFO)
 
@@ -101,18 +97,16 @@ TIME_TRACKING_CHANNEL_ID = 1413620449912295645
 LOW_RANK_ROLE_MENTION = "<@&1328338426713342023>"
 MID_RANK_ROLE_MENTION = "<@&1328338484104134688>"
 HIGH_RANK_ROLE_MENTION = "<@&1328338542132330506>"
-#HIGH_RANK_ROLE_MENTION = "<@1114892999474815126> <@& 1328338542132330506>"
 
 DATA_FILE = "info.json"
 file_lock = asyncio.Lock()
 
-with open(DATA_FILE, "r") as f:
-    try:
-        with open(DATA_FILE, "r") as f:
-            bot.data = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-            logger.info("Data file missing or corrupt. Creating fresh.")
-            bot.data = {"user_roles": {}}
+try:
+    with open(DATA_FILE, "r") as f:
+        bot.data = json.load(f)
+except (FileNotFoundError, json.JSONDecodeError):
+    logger.info("Data file missing or corrupt. Creating fresh.")
+    bot.data = {"user_roles": {}}
 
 LOW_RANKS = [
     "Customer",
@@ -151,9 +145,60 @@ ALL_M_RANKS_LIST = [ET_RANKS, ST_RANKS, MGMT_RANKS, CORP_RANKS, LS_RANKS]
 
 ENABLE_ROPROXY_USAGE_FIRST_PRIORITY = False
 
-# Transient 5xx handling for the Roblox groups API (see fetch_users_in_role).
+# Transient 5xx / 429 retry configuration
 MAX_5XX_RETRIES = 4
-RETRY_BASE_DELAY = 1.0  # seconds; doubled each attempt (1, 2, 4, 8)
+MAX_429_RETRIES = 5
+RETRY_BASE_DELAY = 1.0  # seconds
+MAX_BACKOFF_SECONDS = 60.0
+CYCLE_INTERVAL_SECONDS = 180.0
+
+
+@dataclass
+class RobloxPacer:
+    cooldown_until: float = 0.0
+    consecutive_429s: int = 0
+
+    async def wait_if_cooling(self) -> None:
+        now = time.monotonic()
+        if now < self.cooldown_until:
+            await asyncio.sleep(self.cooldown_until - now)
+
+    def record_success(self, headers) -> float:
+        self.consecutive_429s = 0
+        rem = headers.get("x-ratelimit-remaining")
+        if rem is not None:
+            try:
+                if int(rem) <= 2:
+                    return 0.25
+            except ValueError:
+                pass
+        return 0.0
+
+    def record_429(self, headers) -> float:
+        self.consecutive_429s += 1
+        delay = _compute_429_delay(headers, self.consecutive_429s - 1, base_delay=0.5)
+        now = time.monotonic()
+        self.cooldown_until = max(self.cooldown_until, now + delay)
+        return delay
+
+
+roblox_pacer = RobloxPacer()
+
+
+def _compute_429_delay(headers, attempt: int, base_delay: float = RETRY_BASE_DELAY) -> float:
+    """Parse Retry-After or X-RateLimit-Reset; fall back to exponential backoff + jitter."""
+    reset_raw = headers.get("Retry-After") or headers.get("X-RateLimit-Reset")
+    if reset_raw:
+        try:
+            val = float(reset_raw)
+            delay = max(0.25, val - time.time()) if val > 1e9 else max(0.25, val)
+            return min(delay + random.uniform(0.05, 0.35), MAX_BACKOFF_SECONDS)
+        except ValueError:
+            pass
+
+    exp_delay = base_delay * (2 ** attempt)
+    jitter = random.uniform(0.1, 0.5)
+    return min(exp_delay + jitter, MAX_BACKOFF_SECONDS)
 
 
 async def load_data():
@@ -164,6 +209,7 @@ async def load_data():
         except (FileNotFoundError, json.JSONDecodeError):
             logger.info("Data file missing or corrupt. Creating fresh.")
             return {"user_roles": {}}
+
 
 async def save_data(data):
     async with file_lock:
@@ -195,149 +241,143 @@ def get_rank_index(rank_name):
     return -1
 
 
-async def retrieve_roproxy_url(url):
-    url = url.replace("roblox.com", "roproxy.com")
-    return url
+async def retrieve_roproxy_url(url: str) -> str:
+    return url.replace("roblox.com", "roproxy.com")
 
 
-async def fetch_roles(session, group_id):
+async def _roblox_get_json(
+    session: aiohttp.ClientSession,
+    url: str,
+    pacer: RobloxPacer = roblox_pacer,
+    *,
+    allow_roproxy_fallback: bool = True,
+) -> dict:
+    """GET JSON from Roblox with adaptive pacing, 429/5xx backoff, and RoProxy fallback."""
+    target_url = await retrieve_roproxy_url(url) if ENABLE_ROPROXY_USAGE_FIRST_PRIORITY else url
+    tries_5xx = 0
+    used_roproxy = ENABLE_ROPROXY_USAGE_FIRST_PRIORITY
+
+    while True:
+        await pacer.wait_if_cooling()
+        async with session.get(target_url, timeout=aiohttp.ClientTimeout(total=10)) as response:
+            status = response.status
+
+            if status == 200:
+                micro_pause = pacer.record_success(response.headers)
+                if micro_pause > 0:
+                    await asyncio.sleep(micro_pause)
+                return await response.json()
+
+            if status == 429:
+                delay = pacer.record_429(response.headers)
+
+                if allow_roproxy_fallback and not used_roproxy and pacer.consecutive_429s == 1:
+                    used_roproxy = True
+                    target_url = await retrieve_roproxy_url(url)
+                    logger.warning(
+                        f"HTTP 429 on Roblox; switching to RoProxy ({target_url}) after {delay:.2f}s."
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+
+                if pacer.consecutive_429s > MAX_429_RETRIES:
+                    raise RuntimeError(
+                        f"Exceeded {MAX_429_RETRIES} retries on HTTP 429 for {target_url}"
+                    )
+
+                logger.warning(
+                    f"HTTP 429 on {target_url}. Retry {pacer.consecutive_429s}/{MAX_429_RETRIES} in {delay:.2f}s."
+                )
+                await asyncio.sleep(delay)
+                continue
+
+            if 500 <= status < 600:
+                tries_5xx += 1
+                if tries_5xx > MAX_5XX_RETRIES:
+                    raise RuntimeError(f"Too many 5xx errors (last HTTP {status}) for {target_url}")
+                delay = min(
+                    RETRY_BASE_DELAY * (2 ** (tries_5xx - 1)) + random.uniform(0.05, 0.3),
+                    MAX_BACKOFF_SECONDS,
+                )
+                logger.warning(
+                    f"HTTP {status} from {target_url}. Retry {tries_5xx}/{MAX_5XX_RETRIES} in {delay:.2f}s."
+                )
+                await asyncio.sleep(delay)
+                continue
+
+            raise RuntimeError(f"HTTP {status} from {target_url}")
+
+
+async def fetch_roles(
+    session: aiohttp.ClientSession,
+    group_id: int,
+    pacer: RobloxPacer = roblox_pacer,
+):
     base_url = f"https://groups.roblox.com/v1/groups/{group_id}/roles"
     try:
-        async with session.get(
-            base_url, timeout=aiohttp.ClientTimeout(total=10)
-        ) as response:
-            if response.status == 429:
-                # Rate limited — switch to RoProxy
-                roproxy_url = await retrieve_roproxy_url(base_url)
-                logger.warning(f"Rate limited. Retrying with RoProxy: {roproxy_url}")
-                async with session.get(
-                    roproxy_url, timeout=aiohttp.ClientTimeout(total=10)
-                ) as proxy_response:
-                    if proxy_response.status != 200:
-                        logger.error(f"RoProxy failed: {proxy_response.status}")
-                        return []
-                    data = await proxy_response.json()
-                    return data.get("roles", [])
-            elif response.status != 200:
-                logger.error(f"Failed to fetch roles: {response.status}")
-                return []
-            data = await response.json()
-            return data.get("roles", [])
+        data = await _roblox_get_json(session, base_url, pacer=pacer, allow_roproxy_fallback=True)
+        return data.get("roles", [])
     except Exception as e:
         logger.error(f"Error fetching roles: {e}")
         return []
+
 
 async def fetch_users_in_role(
     session: aiohttp.ClientSession,
     group_id: int,
     role_id: int,
     role_member_count: int | None = None,
+    pacer: RobloxPacer = roblox_pacer,
 ):
+    all_users = []
     cursor = ""
-    next_page_task: asyncio.Task | None = None
 
-    async def fetch_page(cursor: str):
+    while True:
         url = f"https://groups.roblox.com/v1/groups/{group_id}/roles/{role_id}/users?limit=100&sortOrder=Asc"
         if cursor:
             url += f"&cursor={cursor}"
 
-        if ENABLE_ROPROXY_USAGE_FIRST_PRIORITY:
-            url = await retrieve_roproxy_url(url)
+        data = await _roblox_get_json(session, url, pacer=pacer, allow_roproxy_fallback=True)
+        all_users.extend(data.get("data", []))
 
-        tries = 0
-        while True:
-            retry_delay: float = 1.0
-
-            async with session.get(
-                url, timeout=aiohttp.ClientTimeout(total=10)
-            ) as response:
-                status = response.status
-
-                if 500 <= status < 600:
-                    tries += 1
-                    if tries > MAX_5XX_RETRIES:
-                        raise RuntimeError(
-                            f"Too many 5xx errors (last HTTP {status}), aborting."
-                        )
-                    retry_delay = RETRY_BASE_DELAY * (2 ** (tries - 1))
-                    logger.warning(
-                        f"FUIR: HTTP {status} from Roblox. "
-                        f"Retry {tries}/{MAX_5XX_RETRIES} in {retry_delay}s."
-                    )
-                elif status == 429:
-                    # Extract X-RateLimit-Reset or Retry-After header
-                    reset_header = (
-                        response.headers.get("X-RateLimit-Reset") 
-                        or response.headers.get("Retry-After")
-                    )
-                    
-                    if reset_header:
-                        try:
-                            val = float(reset_header)
-                            # If epoch timestamp, compute delta; else treat as seconds
-                            retry_delay = max(0.1, val - time.time()) if val > 1e9 else val
-                        except ValueError:
-                            retry_delay = RETRY_BASE_DELAY * (2 ** tries)
-                    else:
-                        retry_delay = RETRY_BASE_DELAY * (2 ** tries)
-
-                    logger.warning(f"Rate limited (429). Waiting {retry_delay:.2f}s.")
-                    await asyncio.sleep(retry_delay)
-                    continue
-                elif status != 200:
-                    raise RuntimeError(f"HTTP {status}")
-                else:
-                    return await response.json()
-
-            await asyncio.sleep(retry_delay)
-
-    data = await fetch_page(cursor)
-
-    while True:
-        users = data["data"]
-        
-        if not data.get("nextPageCursor"):
+        cursor = data.get("nextPageCursor")
+        if not cursor:
             break
 
-        if next_page_task:
-            data = await next_page_task
-            next_page_task = None
-        else:
-            data = await fetch_page(data["nextPageCursor"])
-
-    return users
+    return all_users
 
 
-def get_group_rank_name(user_id, group_id):
+async def get_group_rank_name(
+    session: aiohttp.ClientSession,
+    user_id: int,
+    group_id: int,
+    pacer: RobloxPacer = roblox_pacer,
+):
     url = f"https://groups.roblox.com/v2/users/{user_id}/groups/roles"
-    response = requests.get(url)
-    response.raise_for_status()
-
-    for group in response.json()["data"]:
-        if group["group"]["id"] == group_id:
-            return group["role"]["name"]
+    data = await _roblox_get_json(session, url, pacer=pacer, allow_roproxy_fallback=True)
+    for group in data.get("data", []):
+        if group.get("group", {}).get("id") == group_id:
+            return group.get("role", {}).get("name")
     return None
 
 
 async def monitor_role_changes(disallowed_rank_names=None):
     message = "Bot started! Monitoring role changes..."
-    await safe_send(message, channel_id=TIME_TRACKING_CHANNEL_ID, bot=bot)  
-    
-    # List of users IDs who are within to AD+ ranks during this session
-    ad_plus_user_ids: dict[int] = []
-    """List of user IDs who are currently in AD+ ranks."""
-    
+    await safe_send(message, channel_id=TIME_TRACKING_CHANNEL_ID, bot=bot)
+
+    ad_plus_user_ids: set[str] = set()
+    pacer = RobloxPacer()
+
     def has_been_promoted_or_demoted(current_index: int, prev_index: int) -> bool:
         return (current_index != -1) and (prev_index != -1) and (current_index != prev_index)
-    
+
     async with aiohttp.ClientSession() as session:
         while True:
             start_time = time.time()
             logger.info("🔎 Checking for role changes...")
-            message = "Starting role check..."
-            await safe_send(message, channel_id=TIME_TRACKING_CHANNEL_ID, bot=bot)
+            await safe_send("Starting role check...", channel_id=TIME_TRACKING_CHANNEL_ID, bot=bot)
 
-            roles = await fetch_roles(session, GROUP_ID)
+            roles = await fetch_roles(session, GROUP_ID, pacer=pacer)
             if not roles:
                 await asyncio.sleep(10)
                 continue
@@ -346,9 +386,7 @@ async def monitor_role_changes(disallowed_rank_names=None):
                 logger.debug(
                     "Removing roles from fetched list so only goes through the restricted role."
                 )
-                # iterate over role names directly
                 for role_name in disallowed_rank_names:
-                    # find the role object in roles that matches this name
                     roles = [r for r in roles if r["name"] != role_name]
 
                 logger.debug(
@@ -357,7 +395,6 @@ async def monitor_role_changes(disallowed_rank_names=None):
 
             bot.roles_dict = {role["id"]: role["name"] for role in roles}
             bot.data = await load_data()
-            my_data = bot.data
             data = bot.data
             roles_dict = bot.roles_dict
 
@@ -367,13 +404,16 @@ async def monitor_role_changes(disallowed_rank_names=None):
             for role in roles:
                 logger.info(f"Processing role: {role['name']} (ID: {role['id']})")
                 users = await fetch_users_in_role(
-                    session, GROUP_ID, role["id"], role_member_count=role["memberCount"]
+                    session,
+                    GROUP_ID,
+                    role["id"],
+                    role_member_count=role.get("memberCount"),
+                    pacer=pacer,
                 )
 
                 for user in users:
                     user_id = str(user["userId"])
-                    
-                    # Check if user role exists in record; skip if not present
+
                     if user_id not in data["user_roles"]:
                         data["user_roles"][user_id] = role["id"]
                         users_checked += 1
@@ -399,14 +439,21 @@ async def monitor_role_changes(disallowed_rank_names=None):
                         users_checked += 1
                         continue
 
-                    # 3. Verification check
-                    if get_group_rank_name(user["userId"], GROUP_ID) != current_rank:
+                    # 3. Verification check (single async lookup)
+                    verified_rank = await get_group_rank_name(
+                        session, user["userId"], GROUP_ID, pacer=pacer
+                    )
+                    if verified_rank != current_rank:
                         logger.warning(
                             f"⚠️ Verification failed: {user['username']} is not actually {action} to {current_rank} according to Roblox. Skipping notification."
                         )
                         if bot.get_channel(TIME_TRACKING_CHANNEL_ID):
                             await safe_send(
-                                message=f"⚠️ User {user['username']} likely has more than one role. Roblox API returns {get_group_rank_name(user['userId'], GROUP_ID)} when asked directly about user, found in {current_rank}. <@1114892999474815126>",
+                                message=(
+                                    f"⚠️ User {user['username']} likely has more than one role. "
+                                    f"Roblox API returns {verified_rank} when asked directly about user, "
+                                    f"found in {current_rank}. <@1114892999474815126>"
+                                ),
                                 channel_id=TIME_TRACKING_CHANNEL_ID,
                                 bot=bot,
                             )
@@ -414,29 +461,33 @@ async def monitor_role_changes(disallowed_rank_names=None):
                         users_checked += 1
                         continue
 
-                    logger.info(f"✅ Verified {user['username']} is actually {action} to {current_rank}.")
+                    logger.info(
+                        f"✅ Verified {user['username']} is actually {action} to {current_rank}."
+                    )
 
-                    # Determine category & mention details
                     channel_id, mention = get_rank_category_and_mention(
-                        prev_role_name if (prev_role_name in HIGH_RANKS and action == "demoted") else current_rank
+                        prev_role_name
+                        if (prev_role_name in HIGH_RANKS and action == "demoted")
+                        else current_rank
                     )
 
                     if prev_role_name in HIGH_RANKS and action == "demoted":
                         logger.info(f"!! Demoted HIGH_RANK: {user['username']} to {current_rank}")
 
-                    # Process Discord message dispatch
                     if channel_id and bot.get_channel(channel_id):
-                        profile_link = f"[{user['username']}](<https://www.roblox.com/users/{user['userId']}/profile>)"
-                        message = f"{profile_link} has been {action} from {prev_role_name} to {current_rank} {mention}"
+                        profile_link = (
+                            f"[{user['username']}](<https://www.roblox.com/users/{user['userId']}/profile>)"
+                        )
+                        message = (
+                            f"{profile_link} has been {action} from {prev_role_name} to {current_rank} {mention}"
+                        )
                         await safe_send_and_pub(message=message, channel_id=channel_id, bot=bot)
                         logger.info(f"📢 {message}")
 
-                    # Update role tracking and high rank tracking
                     data["user_roles"][user_id] = role["id"]
-                    
+
                     if current_rank in HIGH_RANKS and user_id not in ad_plus_user_ids:
-                        # Note: Ensure AD_plus_user_ids is initialized as a set() in your setup for optimal memory & lookup speed
-                        ad_plus_user_ids.add(user_id) if isinstance(ad_plus_user_ids, set) else ad_plus_user_ids.append(user_id)
+                        ad_plus_user_ids.add(user_id)
                         logger.info(f"AD+ user detected: {user['username']} ({user_id})")
 
                     users_checked += 1
@@ -445,6 +496,7 @@ async def monitor_role_changes(disallowed_rank_names=None):
             await save_data(data)
             end_time = time.time()
             duration = end_time - start_time
+            sleep_for = max(15.0, CYCLE_INTERVAL_SECONDS - duration)
 
             summary = (
                 f"## 📊 **Cycle Summary**\n"
@@ -452,21 +504,18 @@ async def monitor_role_changes(disallowed_rank_names=None):
                 f"* 👥 Checked **{users_checked}** user entries.\n"
                 f"* ⏱ Time taken: **{duration:.2f} seconds**.\n"
                 f"* 🕐 Started at <t:{int(start_time)}:T>, ended at <t:{int(end_time)}:T>.\n\n"
-                f"* 🔍 Next check in approximately <t:{str(int(time.time() + 180))}:T>."
+                f"* 🔍 Next check in approximately <t:{int(time.time() + sleep_for)}:T>."
             )
-            time_channel = bot.get_channel(TIME_TRACKING_CHANNEL_ID)
-            if time_channel:
-                # await time_channel.send(summary)
+            if bot.get_channel(TIME_TRACKING_CHANNEL_ID):
                 await safe_send(summary, channel_id=TIME_TRACKING_CHANNEL_ID, bot=bot)
             logger.info("✅ Cycle complete.")
-            
+
             async with aiofiles_open("AD_plus_user_ids.csv", "w") as f:
-                # Convert to CSV first
-                csv_data = ",".join(str(user_id) for user_id in ad_plus_user_ids)
+                csv_data = ",".join(sorted(ad_plus_user_ids))
                 await f.write(csv_data)
                 logger.info("AD+ user IDs saved to AD_plus_user_ids.csv")
-            
-            await asyncio.sleep(180)  # Check every 3 minutes
+
+            await asyncio.sleep(sleep_for)
 
 
 async def safe_monitor_wrapper(disallowed_rank_names=None):
@@ -477,56 +526,6 @@ async def safe_monitor_wrapper(disallowed_rank_names=None):
             logger.error(f"‼️ monitor_role_changes crashed: {e}", exc_info=True)
             await asyncio.sleep(10)
 
-
-# @bot.slash_command(name="rinse_test", description="Test the bot's response time.")
-# async def rinse_test(ctx: discord.ApplicationContext):
-#     received_rough = time.monotonic()
-#     await ctx.defer(ephemeral=True)
-#     before = time.monotonic()
-#     await ctx.edit(content="Pinging...")
-#     after = time.monotonic()
-#     latency = round((after - before) * 1000)
-#     await ctx.edit(
-#         content=f"🧼 Foam response time: {latency} ms\nRequest received at {time.gmtime(received_rough)} sec — suds flow optimal 🫧"
-#     )
-
-# @bot.slash_command(
-#     name="threads_tasks",
-#     description="List all thread names and their asyncio tasks",
-#     default_member_permissions=discord.Permissions(administrator=True),
-# )
-# async def threads_tasks_apps_command(ctx: discord.ApplicationContext):
-#     threads_info = await threads_tasks()
-#     output = []
-
-#     # Build the text output
-#     for name, ident, tasks in threads_info:
-#         output.append(f"**Thread:** {name} (id={ident})")
-#         if tasks:
-#             output.append("  Tasks:")
-#             for t in tasks:
-#                 output.append(f"   - {t}")
-#         else:
-#             output.append("  No asyncio tasks")
-
-#     # Join into one big string
-#     full_text = "\n".join(output)
-
-#     # Split into chunks of <=2000 characters
-#     split_per_two_thousand = [
-#         full_text[i : i + 2000] for i in range(0, len(full_text), 2000)
-#     ]
-
-#     # Debug logging after the split
-#     for idx, part in enumerate(split_per_two_thousand):
-#         logging.debug(f"Chunk {idx} length: {len(part)}")
-
-#     # Send first chunk as the initial response
-#     await ctx.respond(split_per_two_thousand[0])
-
-#     # Send the rest as follow-ups
-#     for part in split_per_two_thousand[1:]:
-#         await ctx.send_followup(part)
 
 list_of_channels = [
     TIME_TRACKING_CHANNEL_ID,
@@ -557,23 +556,11 @@ async def test_single_channel_send_publish_react(channel):
         return False, None
 
     logger.debug("Adding reaction to test message...")
-    # await safe_reaction(msg, emoji="✅", bot=bot)
     msg = await msg.add_reaction("✅")
 
     if chan.type == discord.ChannelType.news:
         logger.debug("Publishing test message...")
         msg.publish()
-        # asyncio.create_task(safe_publish(msg.id, channel_id=chan.id, bot=bot))
-
-    published_msg = msg
-
-    # if chan.type == discord.ChannelType.news:
-    #     published_msg = await safe_publish(msg.id, channel_id=chan.id)
-
-    # try:
-    #     await msg.delete()
-    # except Exception:
-    #     pass
 
     logger.info(
         f"{'.' * 10}\n✅ Channel test successful for {chan.name} ({chan.id})\n{'*' * 10}"
@@ -625,9 +612,7 @@ async def on_ready():
         logger.info("Starting monitor_role_changes task restricted to HO+...")
         all_lower_HO = []
         all_lower_HO.extend(LOW_RANKS)
-        #all_lower_HO.extend(MID_RANKS)
         all_lower_HO.remove("Head Operator")
-        #all_lower_HO.remove("Customer")  # Incase of demotions
         all_lower_HO.append("Member")
         role_monitor_task = bot.loop.create_task(safe_monitor_wrapper(all_lower_HO))
     else:
@@ -636,8 +621,7 @@ async def on_ready():
 
 if __name__ == "__main__":
     try:
-        bot.load_extension("commands")  # This loads the commands from commands.py
-        # bot.load_extension("special_patches")  # This loads the commands from special_patches.py
+        bot.load_extension("commands")
     except Exception as e:
         logger.error(f"Failed to load commands extension: {e}")
 
