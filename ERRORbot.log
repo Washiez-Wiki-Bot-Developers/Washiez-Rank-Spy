@@ -208207,3 +208207,4 @@ Traceback (most recent call last):
     print(bot.ROLE_PROGRESS_LOCK)
           ^^^^^^^^^^^^^^^^^^^^^^
 AttributeError: 'TypedBot' object has no attribute 'ROLE_PROGRESS_LOCK'
+2026-12-11 19:42:31,623 [career_stats] ERROR: Error fetching announcement record for carehood: 403 Forbidden (error code: 50001): Missing Access
