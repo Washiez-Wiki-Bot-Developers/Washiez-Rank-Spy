@@ -208213,3 +208213,8 @@ AttributeError: 'TypedBot' object has no attribute 'ROLE_PROGRESS_LOCK'
 2026-12-11 19:46:57,677 [career_stats] ERROR: Error fetching announcement record for Lcstcall: 403 Forbidden (error code: 50001): Missing Access
 2026-12-11 19:47:10,360 [career_stats] ERROR: Error fetching announcement record for Icstcall: 403 Forbidden (error code: 50001): Missing Access
 2026-12-11 19:47:29,704 [career_stats] ERROR: Error fetching announcement record for Lcstcall: 403 Forbidden (error code: 50001): Missing Access
+2026-12-11 19:50:13,987 [career_stats] ERROR: Error fetching announcement record for Lcstcall: 403 Forbidden (error code: 50001): Missing Access
+2026-12-11 19:50:15,241 [career_stats] ERROR: Error fetching announcement record for madkar13: 403 Forbidden (error code: 50001): Missing Access
+2026-12-11 19:50:29,027 [career_stats] ERROR: Error fetching announcement record for 036Hugoo: 403 Forbidden (error code: 50001): Missing Access
+2026-12-11 19:50:42,087 [career_stats] ERROR: Error fetching announcement record for PrinceOliver018: 403 Forbidden (error code: 50001): Missing Access
+2026-12-11 19:51:52,408 [career_stats] ERROR: Error fetching announcement record for PrinceOliver018: 403 Forbidden (error code: 50001): Missing Access
