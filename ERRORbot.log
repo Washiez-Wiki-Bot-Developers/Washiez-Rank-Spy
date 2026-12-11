@@ -208201,3 +208201,9 @@ Traceback (most recent call last):
     pacer = RobloxPacer()
             ^^^^^^^^^^^
 NameError: name 'RobloxPacer' is not defined. Did you mean: 'roblox_pacer'?
+2026-12-11 12:31:22,172 [bot.commands] ERROR: role_checking failed
+Traceback (most recent call last):
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/commands.py", line 719, in role_checking
+    print(bot.ROLE_PROGRESS_LOCK)
+          ^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'TypedBot' object has no attribute 'ROLE_PROGRESS_LOCK'
