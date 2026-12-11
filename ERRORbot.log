@@ -208208,3 +208208,8 @@ Traceback (most recent call last):
           ^^^^^^^^^^^^^^^^^^^^^^
 AttributeError: 'TypedBot' object has no attribute 'ROLE_PROGRESS_LOCK'
 2026-12-11 19:42:31,623 [career_stats] ERROR: Error fetching announcement record for carehood: 403 Forbidden (error code: 50001): Missing Access
+2026-12-11 19:46:07,782 [career_stats] ERROR: Error fetching announcement record for jjames2012n: 403 Forbidden (error code: 50001): Missing Access
+2026-12-11 19:46:17,832 [career_stats] ERROR: Error fetching announcement record for JJames2012m: 403 Forbidden (error code: 50001): Missing Access
+2026-12-11 19:46:57,677 [career_stats] ERROR: Error fetching announcement record for Lcstcall: 403 Forbidden (error code: 50001): Missing Access
+2026-12-11 19:47:10,360 [career_stats] ERROR: Error fetching announcement record for Icstcall: 403 Forbidden (error code: 50001): Missing Access
+2026-12-11 19:47:29,704 [career_stats] ERROR: Error fetching announcement record for Lcstcall: 403 Forbidden (error code: 50001): Missing Access
