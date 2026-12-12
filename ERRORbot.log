@@ -208219,3 +208219,5 @@ AttributeError: 'TypedBot' object has no attribute 'ROLE_PROGRESS_LOCK'
 2026-12-11 19:50:42,087 [career_stats] ERROR: Error fetching announcement record for PrinceOliver018: 403 Forbidden (error code: 50001): Missing Access
 2026-12-11 19:51:52,408 [career_stats] ERROR: Error fetching announcement record for PrinceOliver018: 403 Forbidden (error code: 50001): Missing Access
 2026-12-12 00:15:01,792 [career_stats] ERROR: Error fetching announcement record for emptyIetterss: 403 Forbidden (error code: 50001): Missing Access
+2026-12-12 16:02:10,439 [career_stats] ERROR: Error fetching announcement record for IlytmN: 403 Forbidden (error code: 50001): Missing Access
+2026-12-12 16:02:28,948 [career_stats] ERROR: Error fetching announcement record for carehood: 403 Forbidden (error code: 50001): Missing Access
