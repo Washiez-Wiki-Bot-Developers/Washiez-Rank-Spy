@@ -208397,3 +208397,5 @@ Traceback (most recent call last):
         f"Exceeded {MAX_429_RETRIES} retries on HTTP 429 for bucket '{bucket}' ({target_url})"
     )
 RuntimeError: Exceeded 5 retries on HTTP 429 for bucket 'role_users:61222193' (https://groups.roproxy.com/v1/groups/10261023/roles/61222193/users?limit=100&sortOrder=Asc&cursor=eyJrZXkiOiJpZF8yendBQUFaWE91ZDNDendzVVpwS0NydmQ1Iiwic29ydE9yZGVyIjoiQXNjIiwicGFnaW5nRGlyZWN0aW9uIjoiRm9yd2FyZCIsInBhZ2VOdW1iZXIiOjEsImRpc2NyaW1pbmF0b3IiOiJncm91cElkOjEwMjYxMDIzcm9sZVNldElkOjYxMjIyMTkzIiwiY291bnQiOjEwMH0KMjE4MjAxNWZkN2E3YzNiNzY5MmIxYjIwN2JkMGI3YzRhMmE0MjYwMWI0MWYzYWM3MWQ4ZGM2Y2UxZWQ1Y2E2NQ==)
+2026-12-12 23:10:05,473 [career_stats] ERROR: Error fetching announcement record for santasgiifts: 403 Forbidden (error code: 50001): Missing Access
+2026-12-12 23:12:15,311 [career_stats] ERROR: Error fetching announcement record for distantlxghts: 403 Forbidden (error code: 50001): Missing Access
