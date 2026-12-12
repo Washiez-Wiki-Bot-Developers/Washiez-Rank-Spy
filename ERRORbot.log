@@ -208287,3 +208287,25 @@ Traceback (most recent call last):
         f"Exceeded {MAX_429_RETRIES} retries on HTTP 429 for bucket '{bucket}' ({target_url})"
     )
 RuntimeError: Exceeded 5 retries on HTTP 429 for bucket 'role_users:61222193' (https://groups.roproxy.com/v1/groups/10261023/roles/61222193/users?limit=100&sortOrder=Asc&cursor=eyJrZXkiOiJpZF8yendBQUFZb1JURFJoenlkdjZyV0FWeFliIiwic29ydE9yZGVyIjoiQXNjIiwicGFnaW5nRGlyZWN0aW9uIjoiRm9yd2FyZCIsInBhZ2VOdW1iZXIiOjEsImRpc2NyaW1pbmF0b3IiOiJncm91cElkOjEwMjYxMDIzcm9sZVNldElkOjYxMjIyMTkzIiwiY291bnQiOjEwMH0KNjY5OTA2ZWQzZTU1ODgxYTA1OTE0Njg3MzU2OTdjYzE2NDcwNzNmMTg0ODFhMDkxOTFmYTE2MjM0MzBmOWIxMg==)
+2026-12-12 16:58:53,315 [bot] ERROR: ‼️ monitor_role_changes crashed: Exceeded 5 retries on HTTP 429 for bucket 'role_users:61222193' (https://groups.roproxy.com/v1/groups/10261023/roles/61222193/users?limit=100&sortOrder=Asc&cursor=eyJrZXkiOiJpZF8yendBQUFZb0RBQ0U1enlpMnptTUFMUXVMIiwic29ydE9yZGVyIjoiQXNjIiwicGFnaW5nRGlyZWN0aW9uIjoiRm9yd2FyZCIsInBhZ2VOdW1iZXIiOjEsImRpc2NyaW1pbmF0b3IiOiJncm91cElkOjEwMjYxMDIzcm9sZVNldElkOjYxMjIyMTkzIiwiY291bnQiOjEwMH0KODcwNjZhZGRmYjNjZTE1NDI5OGFiY2RjZmUxOGMwOWViYzE0MGY3ZDhjYTUyYzNjMDgxNTkzZTZjNDc1NjMzZA==)
+Traceback (most recent call last):
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 537, in safe_monitor_wrapper
+    await monitor_role_changes(disallowed_rank_names)
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 419, in monitor_role_changes
+    users = await fetch_users_in_role(
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 349, in fetch_users_in_role
+    data = await _roblox_get_json(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+        session, url, bucket=bucket, pacer=pacer, allow_roproxy_fallback=True
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 283, in _roblox_get_json
+    raise RuntimeError(
+        f"Exceeded {MAX_429_RETRIES} retries on HTTP 429 for bucket '{bucket}' ({target_url})"
+    )
+RuntimeError: Exceeded 5 retries on HTTP 429 for bucket 'role_users:61222193' (https://groups.roproxy.com/v1/groups/10261023/roles/61222193/users?limit=100&sortOrder=Asc&cursor=eyJrZXkiOiJpZF8yendBQUFZb0RBQ0U1enlpMnptTUFMUXVMIiwic29ydE9yZGVyIjoiQXNjIiwicGFnaW5nRGlyZWN0aW9uIjoiRm9yd2FyZCIsInBhZ2VOdW1iZXIiOjEsImRpc2NyaW1pbmF0b3IiOiJncm91cElkOjEwMjYxMDIzcm9sZVNldElkOjYxMjIyMTkzIiwiY291bnQiOjEwMH0KODcwNjZhZGRmYjNjZTE1NDI5OGFiY2RjZmUxOGMwOWViYzE0MGY3ZDhjYTUyYzNjMDgxNTkzZTZjNDc1NjMzZA==)
