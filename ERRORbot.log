@@ -208402,3 +208402,25 @@ RuntimeError: Exceeded 5 retries on HTTP 429 for bucket 'role_users:61222193' (h
 2026-12-13 00:50:38,868 [career_stats] ERROR: Error fetching announcement record for Why_eatin: 403 Forbidden (error code: 50001): Missing Access
 2026-12-13 01:25:13,746 [career_stats] ERROR: Error fetching announcement record for santasgiifts: 403 Forbidden (error code: 50001): Missing Access
 2026-12-13 09:05:29,037 [bot] ERROR: Error running bot: Session is closed
+2026-12-13 13:43:53,177 [bot] ERROR: ‼️ monitor_role_changes crashed: Exceeded 5 retries on HTTP 429 for bucket 'role_users:61222134' (https://groups.roproxy.com/v1/groups/10261023/roles/61222134/users?limit=100&sortOrder=Asc&cursor=eyJrZXkiOiJpZF8yendBQUFZemJaTVd3eno3VHhzZUhwRUdZIiwic29ydE9yZGVyIjoiQXNjIiwicGFnaW5nRGlyZWN0aW9uIjoiRm9yd2FyZCIsInBhZ2VOdW1iZXIiOjEsImRpc2NyaW1pbmF0b3IiOiJncm91cElkOjEwMjYxMDIzcm9sZVNldElkOjYxMjIyMTM0IiwiY291bnQiOjEwMH0KNjljMGVhNDRkOGRiZDE5OTkzZjlkODA0MmMyYWQ2NjJiODI3NDljOTgyMzNmZjkwY2MyYTU5NWYzOWRmOWMyMA==)
+Traceback (most recent call last):
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 537, in safe_monitor_wrapper
+    await monitor_role_changes(disallowed_rank_names)
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 419, in monitor_role_changes
+    users = await fetch_users_in_role(
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 349, in fetch_users_in_role
+    data = await _roblox_get_json(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+        session, url, bucket=bucket, pacer=pacer, allow_roproxy_fallback=True
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 283, in _roblox_get_json
+    raise RuntimeError(
+        f"Exceeded {MAX_429_RETRIES} retries on HTTP 429 for bucket '{bucket}' ({target_url})"
+    )
+RuntimeError: Exceeded 5 retries on HTTP 429 for bucket 'role_users:61222134' (https://groups.roproxy.com/v1/groups/10261023/roles/61222134/users?limit=100&sortOrder=Asc&cursor=eyJrZXkiOiJpZF8yendBQUFZemJaTVd3eno3VHhzZUhwRUdZIiwic29ydE9yZGVyIjoiQXNjIiwicGFnaW5nRGlyZWN0aW9uIjoiRm9yd2FyZCIsInBhZ2VOdW1iZXIiOjEsImRpc2NyaW1pbmF0b3IiOiJncm91cElkOjEwMjYxMDIzcm9sZVNldElkOjYxMjIyMTM0IiwiY291bnQiOjEwMH0KNjljMGVhNDRkOGRiZDE5OTkzZjlkODA0MmMyYWQ2NjJiODI3NDljOTgyMzNmZjkwY2MyYTU5NWYzOWRmOWMyMA==)
