@@ -447,7 +447,7 @@ async def monitor_role_changes(disallowed_rank_names=None):
                     action = "promoted" if current_index > prev_index else "demoted"
 
                     # 2. Early exit: Special patch filter
-                    logger.debug(f"Special condition check: {user} {current_rank} <- {prev_role_name} ({action})")
+                    logger.info(f"Special condition check: {user} {current_rank} <- {prev_role_name} ({action})")
                     if not special_patches.check_user(user, current_rank, prev_role_name, action):
                         data["user_roles"][user_id] = role["id"]
                         users_checked += 1
