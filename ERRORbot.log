@@ -208446,3 +208446,4 @@ Traceback (most recent call last):
         f"Exceeded {MAX_429_RETRIES} retries on HTTP 429 for bucket '{bucket}' ({target_url})"
     )
 RuntimeError: Exceeded 5 retries on HTTP 429 for bucket 'role_users:61222193' (https://groups.roproxy.com/v1/groups/10261023/roles/61222193/users?limit=100&sortOrder=Asc&cursor=eyJrZXkiOiJpZF8yendBQUFZdlpJeEswenhiYlpybmRJbE1tIiwic29ydE9yZGVyIjoiQXNjIiwicGFnaW5nRGlyZWN0aW9uIjoiRm9yd2FyZCIsInBhZ2VOdW1iZXIiOjEsImRpc2NyaW1pbmF0b3IiOiJncm91cElkOjEwMjYxMDIzcm9sZVNldElkOjYxMjIyMTkzIiwiY291bnQiOjEwMH0KMjVjNjU3NDAzNWQ1MjFjOWVhM2VhM2QyZjNjNjM0ODllMGYyZmI3ZWRjNjQzODgwYTIzYzAwOWJjNTIzZDA3Mw==)
+2026-12-13 16:01:12,381 [bot] ERROR: Error running bot: Session is closed
