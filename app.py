@@ -279,10 +279,10 @@ async def _roblox_get_json(
                 delay = pacer.record_429(bucket, response.headers)
                 streak = pacer.streaks_429[bucket]
 
-                if streak > MAX_429_RETRIES:
-                    raise RuntimeError(
-                        f"Exceeded {MAX_429_RETRIES} retries on HTTP 429 for bucket '{bucket}' ({target_url})"
-                    )
+                #if streak > MAX_429_RETRIES:
+                #    raise RuntimeError(
+                #        f"Exceeded {MAX_429_RETRIES} retries on HTTP 429 for bucket '{bucket}' ({target_url})"
+                #    )
 
                 logger.warning(
                     f"HTTP 429 on [{bucket}] ({target_url}). Retry {streak}/{MAX_429_RETRIES} after {delay:.2f}s."
