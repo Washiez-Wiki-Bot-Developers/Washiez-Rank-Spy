@@ -208401,3 +208401,4 @@ RuntimeError: Exceeded 5 retries on HTTP 429 for bucket 'role_users:61222193' (h
 2026-12-12 23:12:15,311 [career_stats] ERROR: Error fetching announcement record for distantlxghts: 403 Forbidden (error code: 50001): Missing Access
 2026-12-13 00:50:38,868 [career_stats] ERROR: Error fetching announcement record for Why_eatin: 403 Forbidden (error code: 50001): Missing Access
 2026-12-13 01:25:13,746 [career_stats] ERROR: Error fetching announcement record for santasgiifts: 403 Forbidden (error code: 50001): Missing Access
+2026-12-13 09:05:29,037 [bot] ERROR: Error running bot: Session is closed
