@@ -455,6 +455,7 @@ async def monitor_role_changes(disallowed_rank_names=None):
                         logger.warn(f"SP BAD {str(user)}")
                         continue
                     logger.info(f"SPOK {str(user)}")
+                    assert not sp_ok, "Passed SP check despite SP BAD"
 
                     # 3. Verification check (single async lookup)
                     verified_rank = await get_group_rank_name(
