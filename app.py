@@ -452,7 +452,7 @@ async def monitor_role_changes(disallowed_rank_names=None):
                     if not sp_ok:
                         data["user_roles"][user_id] = role["id"]
                         users_checked += 1
-                        logger.warn("SP BAD", str(user))
+                        logger.warn(f"SP BAD {str(user)}")
                         continue
                     logger.info("SPOK", str(user))
 
