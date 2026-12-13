@@ -210242,3 +210242,11 @@ Traceback (most recent call last):
     msg = msg % self.args
           ~~~~^~~~~~~~~~~
 TypeError: not all arguments converted during string formatting
+2026-12-13 23:54:03,458 [bot] ERROR: ‼️ monitor_role_changes crashed: Passed SP check despite SP BAD
+Traceback (most recent call last):
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 542, in safe_monitor_wrapper
+    await monitor_role_changes(disallowed_rank_names)
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 458, in monitor_role_changes
+    assert not sp_ok, "Passed SP check despite SP BAD"
+           ^^^^^^^^^
+AssertionError: Passed SP check despite SP BAD
