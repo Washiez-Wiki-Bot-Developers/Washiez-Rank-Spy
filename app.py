@@ -450,8 +450,7 @@ async def monitor_role_changes(disallowed_rank_names=None):
                     logger.info(f"Special condition check: {user['username']} {current_rank} <- {prev_role_name} ({action})")
                     sp_ok, sp_save = special_patches.check_user(user, current_rank, prev_role_name, action)
                     if not sp_ok:
-                        if sp_save:
-                             data["user_roles"][user_id] = role["id"]
+                        #data["user_roles"][user_id] = role["id"]
                         users_checked += 1
                         logger.warn(f"SP BAD {str(user)}")
                         continue
@@ -631,11 +630,11 @@ async def on_ready():
         logger.info("Starting monitor_role_changes task restricted to HO+...")
         all_lower_HO = []
         all_lower_HO.extend(LOW_RANKS)
-        all_lower_HO.extend(MID_RANKS) #TEMP 13.12.26
-        all_lower_HO.extend(HIGH_RANKS)
-        all_lower_HO.remove("Shift Leader")
-        all_lower_HO.remove("Supervisor")
-        #all_lower_HO.remove("Head Operator")
+        ##all_lower_HO.extend(MID_RANKS) #TEMP 13.12.26
+        ##all_lower_HO.extend(HIGH_RANKS)
+        ##all_lower_HO.remove("Shift Leader")
+        ##all_lower_HO.remove("Supervisor")
+        all_lower_HO.remove("Head Operator")
         all_lower_HO.append("Member")
         role_monitor_task = bot.loop.create_task(safe_monitor_wrapper(all_lower_HO))
     else:
