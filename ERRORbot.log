@@ -210290,3 +210290,6 @@ Traceback (most recent call last):
     sp_ok, sp_save = special_patches.check_user(user, current_rank, prev_role_name, action)
     ^^^^^^^^^^^^^^
 TypeError: cannot unpack non-iterable bool object
+2026-12-14 08:00:52,128 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-14 08:02:13,234 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-14 08:04:06,801 [bot.commands] ERROR: Failed to fetch role members: 429
