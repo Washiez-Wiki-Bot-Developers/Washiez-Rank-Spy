@@ -223,8 +223,7 @@ async def load_data():
 async def save_data(data):
     async with file_lock:
         try:
-            with open(DATA_FILE, "w") as f:
-                json.dump(data, f)with open(DATA_FILE, "wb") as f:
+            with open(DATA_FILE, "wb") as f:
                 f.write(fastjson.dumps_bytes(data))
             logger.info("Data saved.")
         except Exception as e:
@@ -278,7 +277,7 @@ async def _roblox_get_json(
                 micro_pause = pacer.record_success(bucket, response.headers)
                 if micro_pause > 0:
                     await asyncio.sleep(micro_pause)
-                return await response.json()
+                return await response.json(loads=fastjson.loads)
 
             if status == 429:
                 # Bucket cooldown is already updated by record_429; wait_if_cooling handles sleeping.
