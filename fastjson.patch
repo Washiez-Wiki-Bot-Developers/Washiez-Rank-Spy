@@ -1,138 +1,6 @@
-diff --git a/fastjson.py b/fastjson.py
---- a/fastjson.py
-+++ b/fastjson.py
-@@ -18,68 +18,98 @@
- 
- JSONDecodeError = _json.JSONDecodeError
- 
-+_VALID_BACKENDS = frozenset({"", "simdjson", "orjson", "json"})
- _FORCED = os.environ.get("RANKSPY_JSON_BACKEND", "").strip().lower()
-+assert _FORCED in _VALID_BACKENDS, f"Invalid RANKSPY_JSON_BACKEND: {_FORCED!r}"
- 
- try:
-     if _FORCED in ("orjson", "json"):
-         raise ImportError
-     import simdjson as _simdjson  # type: ignore  # pylint: disable=import-error
- except ImportError:
-     _simdjson = None
- 
- try:
-     if _FORCED == "json":
-         raise ImportError
-     import orjson as _orjson  # type: ignore  # pylint: disable=import-error
- except ImportError:
-     _orjson = None
- 
- if _simdjson is not None:
-     _fast_loads: Callable[[Any], Any] = _simdjson.loads
-     PARSE_BACKEND = "simdjson"
- elif _orjson is not None:
-     _fast_loads = _orjson.loads
-     PARSE_BACKEND = "orjson"
- else:
-     _fast_loads = _json.loads
-     PARSE_BACKEND = "json"
- 
- DUMP_BACKEND = "orjson" if _orjson is not None else "json"
- 
-+assert callable(_fast_loads), "Selected JSON parser must be callable"
-+assert PARSE_BACKEND in {"simdjson", "orjson", "json"}, "Invalid PARSE_BACKEND state"
-+assert DUMP_BACKEND in {"orjson", "json"}, "Invalid DUMP_BACKEND state"
-+
- 
- def loads(data: Any) -> Any:
--    """Parse JSON from ``str``/``bytes`` using the fastest available backend.
-+    """
-+    Parse JSON from ``str`` or ``bytes`` using the fastest available backend.
- 
-     If the fast backend rejects the input (genuinely malformed JSON, or
-     something it is stricter about than stdlib, e.g. integers beyond 64 bits),
-     the stdlib parser gets the final say, so callers always see
-     ``json.JSONDecodeError`` for bad input and keep stdlib's leniency.
-+
-+    :param data: Raw JSON payload as ``str``, ``bytes``, or ``bytearray``.
-+    :returns: Decoded Python object hierarchy.
-     """
-+    assert data is not None, "Input JSON payload must not be None"
-+    assert isinstance(
-+        data, (str, bytes, bytearray)
-+    ), f"Expected str/bytes/bytearray, got {type(data).__name__}"
-+
-     if _fast_loads is _json.loads:
-         return _json.loads(data)
-     try:
-         return _fast_loads(data)
-     except ValueError:
-         return _json.loads(data)
- 
- 
- def dumps_bytes(
-     obj: Any,
-     *,
-     indent: Optional[int] = None,
-     default: Optional[Callable[[Any], Any]] = None,
-     sort_keys: bool = False,
- ) -> bytes:
--    """Serialise to UTF-8 encoded JSON bytes."""
-+    """
-+    Serialise a Python object graph to UTF-8 encoded JSON bytes.
-+
-+    :param obj: Python object to serialise.
-+    :param indent: Indentation level for pretty-printing, or ``None`` for compact output.
-+    :param default: Optional fallback encoder function for non-standard types.
-+    :param sort_keys: Whether dictionary keys must be sorted deterministically.
-+    :returns: UTF-8 encoded JSON byte sequence.
-+    """
-+    assert indent is None or (
-+        isinstance(indent, int) and not isinstance(indent, bool) and indent >= 0
-+    ), "indent must be None or a non-negative integer"
-+    assert default is None or callable(default), "default handler must be callable"
-+    assert isinstance(sort_keys, bool), "sort_keys must be a boolean"
-+
-+    result: bytes
-     if _orjson is not None and indent in (None, 2):
-         option = 0
-         if indent == 2:
-             option |= _orjson.OPT_INDENT_2
-         if sort_keys:
-             option |= _orjson.OPT_SORT_KEYS
-         try:
--            return _orjson.dumps(obj, default=default, option=option)
-+            result = _orjson.dumps(obj, default=default, option=option)
-+            assert isinstance(result, bytes), "orjson.dumps must return bytes"
-+            return result
-         except TypeError:
-             # orjson is stricter than stdlib (non-str keys, ints > 64 bits...)
-             pass
--    return _json.dumps(
-+    result = _json.dumps(
-         obj, indent=indent, default=default, sort_keys=sort_keys, ensure_ascii=False
-     ).encode("utf-8")
-+    assert isinstance(result, bytes), "Encoded JSON output must be bytes"
-+    return result
- 
- 
- def dumps(obj: Any, **kwargs: Any) -> str:
--    """Serialise to a ``str``. Accepts the same keywords as ``dumps_bytes``."""
--    return dumps_bytes(obj, **kwargs).decode("utf-8")
-+    """
-+    Serialise a Python object graph to a UTF-8 ``str``.
-+
-+    :param obj: Python object to serialise.
-+    :param kwargs: Keyword arguments forwarded to :func:`dumps_bytes`.
-+    :returns: Serialised JSON string.
-+    """
-+    raw_bytes = dumps_bytes(obj, **kwargs)
-+    assert isinstance(raw_bytes, bytes), "dumps_bytes must return bytes"
-+    decoded = raw_bytes.decode("utf-8")
-+    assert isinstance(decoded, str), "Decoded JSON output must be str"
-+    return decoded
-
-
-diff --git a/trello.py b/trello.py
 --- a/trello.py
 +++ b/trello.py
-@@ -39,51 +39,77 @@
+@@ -39,51 +39,89 @@
      """
      Fetch all cards from a specified Trello board.
  
@@ -141,15 +9,14 @@ diff --git a/trello.py b/trello.py
      :param token: Optional Trello API token override.
      :returns: List of card dictionaries decoded from Trello API response.
      """
-+    assert isinstance(board_id, str) and board_id.strip(), "board_id must be a non-empty string"
+     assert isinstance(board_id, str) and board_id.strip(), "board_id must be a non-empty string"
      logger.info(f"Fetching cards from board {board_id}")
      response.raise_for_status()
-+    assert response.content is not None, "HTTP response content must not be None"
+     assert response.content is not None, "HTTP response content must not be None"
  
--    return fastjson.loads(response.content)
-+    cards = fastjson.loads(response.content)
-+    assert isinstance(cards, list), f"Expected list of cards, got {type(cards).__name__}"
-+    return cards
+     cards = fastjson.loads(response.content)
+     assert isinstance(cards, list), f"Expected list of cards, got {type(cards).__name__}"
+     return cards
  
  
  def fetch_meta_bgimg_140(board_id, api_key=None, token=None):
@@ -161,18 +28,21 @@ diff --git a/trello.py b/trello.py
      :param token: Optional Trello API token override.
      :returns: Scaled background image URL or metadata entry.
      """
-+    assert isinstance(board_id, str) and board_id.strip(), "board_id must be a non-empty string"
+     assert isinstance(board_id, str) and board_id.strip(), "board_id must be a non-empty string"
      response = requests.get(url, params=params)
      response.raise_for_status()
--    data = fastjson.loads(response.content)
-+    assert response.content is not None, "HTTP response content must not be None"
-+
-+    data = fastjson.loads(response.content)
-+    assert isinstance(data, dict), f"Expected board metadata dict, got {type(data).__name__}"
+     assert response.content is not None, "HTTP response content must not be None"
  
+     data = fastjson.loads(response.content)
+     assert isinstance(data, dict), f"Expected board metadata dict, got {type(data).__name__}"
+ 
++    prefs = data.get("prefs", {})
++    assert isinstance(prefs, dict), "prefs must be a dict"
      # backgroundImageScaled is a list of sizes
-     scaled = data.get("prefs", {}).get("backgroundImageScaled", [])
-+    assert isinstance(scaled, list), "backgroundImageScaled must be a list"
+-    scaled = data.get("prefs", {}).get("backgroundImageScaled", [])
++    scaled = prefs.get("backgroundImageScaled", [])
+     assert isinstance(scaled, list), "backgroundImageScaled must be a list"
++    return scaled
  
  
  def get_roblox_user_id(username):
@@ -182,23 +52,22 @@ diff --git a/trello.py b/trello.py
      :param username: Roblox account username.
      :returns: Numeric user ID if found, otherwise ``None``.
      """
-+    assert isinstance(username, str) and username.strip(), "username must be a non-empty string"
+     assert isinstance(username, str) and username.strip(), "username must be a non-empty string"
      response = requests.post(url, json=payload)
      response.raise_for_status()
-+    assert response.content is not None, "HTTP response content must not be None"
+     assert response.content is not None, "HTTP response content must not be None"
  
--    data = fastjson.loads(response.content).get("data", [])
-+    parsed = fastjson.loads(response.content)
-+    assert isinstance(parsed, dict), f"Expected response dict, got {type(parsed).__name__}"
-+    data = parsed.get("data", [])
-+    assert isinstance(data, list), "data field must be a list"
-+
+     parsed = fastjson.loads(response.content)
+     assert isinstance(parsed, dict), f"Expected response dict, got {type(parsed).__name__}"
+     data = parsed.get("data", [])
+     assert isinstance(data, list), "data field must be a list"
+ 
      if data:
-+        assert "id" in data[0], "User record missing 'id' field"
-+        user_id = data[0]["id"]
-+        assert isinstance(user_id, int) and user_id > 0, "Roblox user ID must be a positive int"
--        return data[0]["id"]
-+        return user_id
+-        assert "id" in data[0], "User record missing 'id' field"
++        assert isinstance(data[0], dict) and "id" in data[0], "User record missing 'id' field"
+         user_id = data[0]["id"]
+         assert isinstance(user_id, int) and user_id > 0, "Roblox user ID must be a positive int"
+         return user_id
      return None
  
  
@@ -210,24 +79,23 @@ diff --git a/trello.py b/trello.py
      :param group_id: Numeric Roblox group identifier.
      :returns: Role name string if user is in group, otherwise ``None``.
      """
-+    assert isinstance(user_id, int) and user_id > 0, "user_id must be a positive integer"
-+    assert isinstance(group_id, int) and group_id > 0, "group_id must be a positive integer"
+     assert isinstance(user_id, int) and user_id > 0, "user_id must be a positive integer"
+     assert isinstance(group_id, int) and group_id > 0, "group_id must be a positive integer"
      response = requests.get(url)
      response.raise_for_status()
-+    assert response.content is not None, "HTTP response content must not be None"
+     assert response.content is not None, "HTTP response content must not be None"
  
--    for group in fastjson.loads(response.content)["data"]:
-+    parsed = fastjson.loads(response.content)
-+    assert isinstance(parsed, dict) and "data" in parsed, "Response missing 'data' key"
-+    assert isinstance(parsed["data"], list), "'data' must be a list of group entries"
-+
-+    for group in parsed["data"]:
-+        assert isinstance(group, dict) and "group" in group and "role" in group, "Malformed group entry"
-         if group["group"]["id"] == group_id:
-+            role_name = group["role"]["name"]
-+            assert isinstance(role_name, str), "Role name must be a string"
--            return group["role"]["name"]
-+            return role_name
+     parsed = fastjson.loads(response.content)
+     assert isinstance(parsed, dict) and "data" in parsed, "Response missing 'data' key"
+     assert isinstance(parsed["data"], list), "'data' must be a list of group entries"
+ 
+     for group in parsed["data"]:
+         assert isinstance(group, dict) and "group" in group and "role" in group, "Malformed group entry"
+-        if group["group"]["id"] == group_id:
++        assert isinstance(group["group"], dict) and "id" in group["group"], "Malformed 'group' object"
++        assert isinstance(group["role"], dict) and "name" in group["role"], "Malformed 'role' object"
++        if group["group"]["id"] == group_id:
+             role_name = group["role"]["name"]
+             assert isinstance(role_name, str), "Role name must be a string"
+             return role_name
      return None
-
-
