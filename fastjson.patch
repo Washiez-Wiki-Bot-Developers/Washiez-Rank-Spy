@@ -1,0 +1,292 @@
+diff --git a/.gitignore b/.gitignore
+index 34c22eb..fb6fa3c 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -14,3 +14,4 @@ bot.log
+ .env
+ info.json
+ data.json
++!fastjson.py
+diff --git a/app.py b/app.py
+index c443e2d..73d69cd 100644
+--- a/app.py
++++ b/app.py
+@@ -18,7 +18,6 @@ Main entry point for the Washiez Rank Spy bot. Initializes the bot, sets up conf
+ and starts the main event loop. Handles command-line arguments and environment-specific settings.
+ """# pylint: disable-next=C0410
+ import asyncio, os
+-import json
+ import logging
+ import time
+ from typing import cast
+@@ -28,6 +27,8 @@ import discord
+ from discord.ext import commands
+ import dotenv
+ 
++import fastjson
++
+ from discord_report_error_logs import DiscordErrorHandler
+ from utils import safe_send, safe_send_and_pub, safe_reaction, safe_publish
+ import special_patches
+@@ -128,9 +129,9 @@ RETRY_BASE_DELAY = 1.0  # seconds; doubled each attempt (1, 2, 4, 8)
+ async def load_data():
+     async with file_lock:
+         try:
+-            with open(DATA_FILE, "r") as f:
+-                return json.load(f)
+-        except (FileNotFoundError, json.JSONDecodeError):
++            with open(DATA_FILE, "rb") as f:
++                return fastjson.loads(f.read())
++        except (FileNotFoundError, fastjson.JSONDecodeError):
+             logger.info("Data file missing or corrupt. Creating fresh.")
+             return {"user_roles": {}}
+ 
+@@ -138,8 +139,8 @@ async def load_data():
+ async def save_data(data):
+     async with file_lock:
+         try:
+-            with open(DATA_FILE, "w") as f:
+-                json.dump(data, f)
++            with open(DATA_FILE, "wb") as f:
++                f.write(fastjson.dumps_bytes(data))
+             logger.info("Data saved.")
+         except Exception as e:
+             logger.error(f"Failed saving data: {e}")
+@@ -186,12 +187,12 @@ async def fetch_roles(session, group_id):
+                     if proxy_response.status != 200:
+                         logger.error(f"RoProxy failed: {proxy_response.status}")
+                         return []
+-                    data = await proxy_response.json()
++                    data = await proxy_response.json(loads=fastjson.loads)
+                     return data.get("roles", [])
+             elif response.status != 200:
+                 logger.error(f"Failed to fetch roles: {response.status}")
+                 return []
+-            data = await response.json()
++            data = await response.json(loads=fastjson.loads)
+             return data.get("roles", [])
+     except Exception as e:
+         logger.error(f"Error fetching roles: {e}")
+@@ -250,11 +251,11 @@ async def fetch_users_in_role(
+                             raise RuntimeError(
+                                 f"RoProxy failed: HTTP {proxy_response.status}"
+                             )
+-                        return await proxy_response.json()
++                        return await proxy_response.json(loads=fastjson.loads)
+                 elif status != 200:
+                     raise RuntimeError(f"HTTP {status}")
+                 else:
+-                    return await response.json()
++                    return await response.json(loads=fastjson.loads)
+ 
+             await asyncio.sleep(retry_delay)
+ 
+@@ -292,7 +293,7 @@ def get_group_rank_name(user_id, group_id):
+     response = requests.get(url)
+     response.raise_for_status()
+ 
+-    for group in response.json()["data"]:
++    for group in fastjson.loads(response.content)["data"]:
+         if group["group"]["id"] == group_id:
+             return group["role"]["name"]
+     return None
+diff --git a/career_stats.py b/career_stats.py
+index a49be6b..828ed4b 100644
+--- a/career_stats.py
++++ b/career_stats.py
+@@ -32,6 +32,7 @@ import logging
+ import aiohttp
+ import discord
+ 
++import fastjson
+ import roblox
+ from trello import BOARD_NAME_MAP, fetch_cards, parse_card, parse_us_numeric_date
+ 
+@@ -58,7 +59,7 @@ async def fetch_roblox_user(identifier: str) -> Optional[Dict[str, Any]]:
+             async with session.get(url) as response:
+                 if response.status != 200:
+                     return None
+-                return await response.json()
++                return await response.json(loads=fastjson.loads)
+ 
+         url = 'https://users.roblox.com/v1/usernames/users'
+         async with session.post(
+@@ -67,7 +68,7 @@ async def fetch_roblox_user(identifier: str) -> Optional[Dict[str, Any]]:
+         ) as response:
+             if response.status != 200:
+                 return None
+-            result = await response.json()
++            result = await response.json(loads=fastjson.loads)
+             data = result.get('data', [])
+             return data[0] if data else None
+ 
+@@ -93,7 +94,7 @@ async def fetch_roblox_avatar(user_id: str) -> Optional[str]:
+             ) as response:
+                 if response.status != 200:
+                     return None
+-                result = await response.json()
++                result = await response.json(loads=fastjson.loads)
+                 data = result.get('data', [{}])
+                 return data[0].get('imageUrl')
+     except (aiohttp.ClientError, asyncio.TimeoutError):
+diff --git a/fastjson.py b/fastjson.py
+new file mode 100644
+index 0000000..131baf9
+--- /dev/null
++++ b/fastjson.py
+@@ -0,0 +1,97 @@
++"""
++# fastjson.py
++JSON backend selection for Rankspy (Washiez Variant).
++
++Parsing prefers, in order:
++    1. pysimdjson (SIMD-accelerated parser)
++    2. orjson
++    3. the standard library ``json`` module
++
++Serialising prefers orjson, then stdlib ``json`` (simdjson cannot serialise).
++
++Both accelerators are optional (see requirements-fast.txt); with neither
++installed this module behaves exactly like stdlib ``json``.
++
++Set the environment variable ``RANKSPY_JSON_BACKEND`` to ``simdjson``,
++``orjson`` or ``json`` to force a backend (useful for debugging/benchmarks).
++"""
++from __future__ import annotations
++
++import json as _json
++import os
++from typing import Any, Callable, Optional
++
++JSONDecodeError = _json.JSONDecodeError
++
++_FORCED = os.environ.get("RANKSPY_JSON_BACKEND", "").strip().lower()
++
++try:
++    if _FORCED in ("orjson", "json"):
++        raise ImportError
++    import simdjson as _simdjson  # type: ignore  # pylint: disable=import-error
++except ImportError:
++    _simdjson = None
++
++try:
++    if _FORCED == "json":
++        raise ImportError
++    import orjson as _orjson  # type: ignore  # pylint: disable=import-error
++except ImportError:
++    _orjson = None
++
++if _simdjson is not None:
++    _fast_loads: Callable[[Any], Any] = _simdjson.loads
++    PARSE_BACKEND = "simdjson"
++elif _orjson is not None:
++    _fast_loads = _orjson.loads
++    PARSE_BACKEND = "orjson"
++else:
++    _fast_loads = _json.loads
++    PARSE_BACKEND = "json"
++
++DUMP_BACKEND = "orjson" if _orjson is not None else "json"
++
++
++def loads(data: Any) -> Any:
++    """Parse JSON from ``str``/``bytes`` using the fastest available backend.
++
++    If the fast backend rejects the input (genuinely malformed JSON, or
++    something it is stricter about than stdlib, e.g. integers beyond 64 bits),
++    the stdlib parser gets the final say, so callers always see
++    ``json.JSONDecodeError`` for bad input and keep stdlib's leniency.
++    """
++    if _fast_loads is _json.loads:
++        return _json.loads(data)
++    try:
++        return _fast_loads(data)
++    except ValueError:
++        return _json.loads(data)
++
++
++def dumps_bytes(
++    obj: Any,
++    *,
++    indent: Optional[int] = None,
++    default: Optional[Callable[[Any], Any]] = None,
++    sort_keys: bool = False,
++) -> bytes:
++    """Serialise to UTF-8 encoded JSON bytes."""
++    if _orjson is not None and indent in (None, 2):
++        option = 0
++        if indent == 2:
++            option |= _orjson.OPT_INDENT_2
++        if sort_keys:
++            option |= _orjson.OPT_SORT_KEYS
++        try:
++            return _orjson.dumps(obj, default=default, option=option)
++        except TypeError:
++            # orjson is stricter than stdlib (non-str keys, ints > 64 bits...)
++            pass
++    return _json.dumps(
++        obj, indent=indent, default=default, sort_keys=sort_keys, ensure_ascii=False
++    ).encode("utf-8")
++
++
++def dumps(obj: Any, **kwargs: Any) -> str:
++    """Serialise to a ``str``. Accepts the same keywords as ``dumps_bytes``."""
++    return dumps_bytes(obj, **kwargs).decode("utf-8")
+diff --git a/requirements-fast.txt b/requirements-fast.txt
+new file mode 100644
+index 0000000..06c4be6
+--- /dev/null
++++ b/requirements-fast.txt
+@@ -0,0 +1,3 @@
++# Optional speedups; fastjson.py falls back to stdlib json if these are absent.
++pysimdjson>=6.0
++orjson>=3.9
+diff --git a/trello.py b/trello.py
+index 29d5f58..2a20389 100644
+--- a/trello.py
++++ b/trello.py
+@@ -6,6 +6,8 @@ import asyncio
+ import logging
+ import requests
+ 
++import fastjson
++
+ logger = logging.getLogger(__name__)
+ 
+ # Configuration / Defaults
+@@ -40,7 +42,7 @@ def fetch_cards(board_id, api_key=None, token=None):
+     logger.info(f"Fetching cards from board {board_id}")
+     response.raise_for_status()
+ 
+-    return response.json()
++    return fastjson.loads(response.content)
+ 
+ 
+ def fetch_meta_bgimg_140(board_id, api_key=None, token=None):
+@@ -53,7 +55,7 @@ def fetch_meta_bgimg_140(board_id, api_key=None, token=None):
+ 
+     response = requests.get(url, params=params)
+     response.raise_for_status()
+-    data = response.json()
++    data = fastjson.loads(response.content)
+ 
+     # backgroundImageScaled is a list of sizes
+     scaled = data.get("prefs", {}).get("backgroundImageScaled", [])
+@@ -72,7 +74,7 @@ def get_roblox_user_id(username):
+     response = requests.post(url, json=payload)
+     response.raise_for_status()
+ 
+-    data = response.json().get("data", [])
++    data = fastjson.loads(response.content).get("data", [])
+     if data:
+         return data[0]["id"]
+     return None
+@@ -83,7 +85,7 @@ def get_group_rank_name(user_id, group_id):
+     response = requests.get(url)
+     response.raise_for_status()
+ 
+-    for group in response.json()["data"]:
++    for group in fastjson.loads(response.content)["data"]:
+         if group["group"]["id"] == group_id:
+             return group["role"]["name"]
+     return None
