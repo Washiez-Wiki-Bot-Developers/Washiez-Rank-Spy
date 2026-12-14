@@ -39,6 +39,11 @@ from roblox import RobloxUser
 import special_patches
 from utils import safe_publish, safe_reaction, safe_send, safe_send_and_pub
 
+try:
+    import fastjson
+except ImportError as e:
+    print("fastjson not avail.", str(e))
+
 asyncio.set_event_loop(asyncio.new_event_loop())
 
 intents = discord.Intents.default()
@@ -208,9 +213,9 @@ def _compute_429_delay(headers, attempt: int, base_delay: float = RETRY_BASE_DEL
 async def load_data():
     async with file_lock:
         try:
-            with open(DATA_FILE, "r") as f:
-                return json.load(f)
-        except (FileNotFoundError, json.JSONDecodeError):
+            with open(DATA_FILE, "rb") as f:
+                return fastjson.loads(f.read())
+        except (FileNotFoundError, fastjson.JSONDecodeError):
             logger.info("Data file missing or corrupt. Creating fresh.")
             return {"user_roles": {}}
 
@@ -219,7 +224,8 @@ async def save_data(data):
     async with file_lock:
         try:
             with open(DATA_FILE, "w") as f:
-                json.dump(data, f)
+                json.dump(data, f)with open(DATA_FILE, "wb") as f:
+                f.write(fastjson.dumps_bytes(data))
             logger.info("Data saved.")
         except Exception as e:
             logger.error(f"Failed saving data: {e}")
