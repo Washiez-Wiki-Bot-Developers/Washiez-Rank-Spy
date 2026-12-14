@@ -210355,3 +210355,4 @@ Traceback (most recent call last):
   File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 542, in safe_monitor_wrapper
   File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 451, in monitor_role_changes
 TypeError: cannot unpack non-iterable bool object
+2026-12-14 21:03:32,559 [bot.commands] ERROR: Failed to fetch role members: 429
