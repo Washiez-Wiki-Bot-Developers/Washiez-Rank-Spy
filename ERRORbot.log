@@ -210386,3 +210386,5 @@ TypeError: cannot unpack non-iterable bool object
 2026-12-15 02:33:32,752 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-15 02:39:44,199 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-15 02:39:53,785 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-15 02:41:57,204 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-15 02:42:09,848 [bot.commands] ERROR: Failed to fetch role members: 429
