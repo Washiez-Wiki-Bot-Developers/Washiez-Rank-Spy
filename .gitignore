@@ -4,6 +4,7 @@ __pycache__
 .env
 *.py
 !main.py
+!fastjson.py
 .env
 bot.log
 .env

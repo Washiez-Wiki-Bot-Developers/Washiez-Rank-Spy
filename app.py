@@ -21,7 +21,6 @@ and starts the main event loop. Handles command-line arguments and environment-s
 import asyncio
 from collections import defaultdict
 from dataclasses import dataclass, field
-import json
 import logging
 import os
 import random
@@ -34,15 +33,11 @@ import discord
 from discord.ext import commands
 from discord_report_error_logs import DiscordErrorHandler
 import dotenv
+import fastjson
 import logging_setup
 from roblox import RobloxUser
 import special_patches
 from utils import safe_publish, safe_reaction, safe_send, safe_send_and_pub
-
-try:
-    import fastjson
-except ImportError as e:
-    print("fastjson not avail.", str(e))
 
 asyncio.set_event_loop(asyncio.new_event_loop())
 
@@ -108,9 +103,9 @@ DATA_FILE = "info.json"
 file_lock = asyncio.Lock()
 
 try:
-    with open(DATA_FILE, "r") as f:
-        bot.data = json.load(f)
-except (FileNotFoundError, json.JSONDecodeError):
+    with open(DATA_FILE, "rb") as f:
+        bot.data = fastjson.loads(f.read())
+except (FileNotFoundError, fastjson.JSONDecodeError):
     logger.info("Data file missing or corrupt. Creating fresh.")
     bot.data = {"user_roles": {}}
 
@@ -213,8 +208,7 @@ def _compute_429_delay(headers, attempt: int, base_delay: float = RETRY_BASE_DEL
 async def load_data():
     async with file_lock:
         try:
-            with open(DATA_FILE, "rb") as f:
-                return fastjson.loads(f.read())
+            return await fastjson.aload_file(DATA_FILE)
         except (FileNotFoundError, fastjson.JSONDecodeError):
             logger.info("Data file missing or corrupt. Creating fresh.")
             return {"user_roles": {}}
@@ -223,8 +217,7 @@ async def load_data():
 async def save_data(data):
     async with file_lock:
         try:
-            with open(DATA_FILE, "wb") as f:
-                f.write(fastjson.dumps_bytes(data))
+            await fastjson.asave_file(DATA_FILE, data)
             logger.info("Data saved.")
         except Exception as e:
             logger.error(f"Failed saving data: {e}")

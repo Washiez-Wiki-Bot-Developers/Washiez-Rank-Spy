@@ -10,6 +10,7 @@ from discord import Embed, Color
 from discord.ui import View, Button
 from discord.ext import commands
 
+import fastjson
 import logging_setup
 from app import (
     ALL_M_RANKS_LIST,
@@ -530,7 +531,7 @@ def setup(bot: MyBot):
                         if resp.status != 200:
                             logger.error(f"Failed to fetch role members: {resp.status}")
                             break
-                        res_json = await resp.json()
+                        res_json = await resp.json(loads=fastjson.loads)
                         
                         target_users.extend(res_json.get("data", []))
                         cursor = res_json.get("nextPageCursor")
@@ -620,7 +621,7 @@ def setup(bot: MyBot):
                         try:
                             async with session.get(f"https://users.roblox.com/v1/users/{user_id}") as resp:
                                 if resp.status == 200:
-                                    user_json = await resp.json()
+                                    user_json = await resp.json(loads=fastjson.loads)
                                     username = user_json.get("name", f"User_{user_id}")
                         except aiohttp.ClientError as e:
                             logger.warning(f"Failed to fetch username for {user_id}: {e}")

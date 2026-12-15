@@ -32,6 +32,7 @@ import aiohttp
 discord = ...  # Type hint stub / external import
 import discord
 
+import fastjson
 import logging_setup
 from reverse import get_single_user_dict_from_announcements
 import roblox
@@ -74,7 +75,7 @@ async def fetch_roblox_user(identifier: str) -> dict[str, any] | None:
             async with session.get(url) as response:
                 if response.status != 200:
                     return None
-                return await response.json()
+                return await response.json(loads=fastjson.loads)
 
         url = "https://users.roblox.com/v1/usernames/users"
         async with session.post(
@@ -82,7 +83,7 @@ async def fetch_roblox_user(identifier: str) -> dict[str, any] | None:
         ) as response:
             if response.status != 200:
                 return None
-            result = await response.json()
+            result = await response.json(loads=fastjson.loads)
             data = result.get("data", [])
             return data[0] if data else None
 
@@ -107,7 +108,7 @@ async def fetch_roblox_avatar(user_id: str) -> str | None:
             ) as response:
                 if response.status != 200:
                     return None
-                result = await response.json()
+                result = await response.json(loads=fastjson.loads)
                 data = result.get("data", [{}])
                 return data[0].get("imageUrl")
     except (aiohttp.ClientError, asyncio.TimeoutError):

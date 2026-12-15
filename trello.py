@@ -6,6 +6,8 @@ import asyncio
 import logging
 import requests
 
+import fastjson
+
 logger = logging.getLogger(__name__)
 
 # Configuration / Defaults
@@ -40,7 +42,7 @@ def fetch_cards(board_id, api_key=None, token=None):
     logger.info(f"Fetching cards from board {board_id}")
     response.raise_for_status()
 
-    return response.json()
+    return fastjson.loads(response.content)
 
 
 def fetch_meta_bgimg_140(board_id, api_key=None, token=None):
@@ -53,7 +55,7 @@ def fetch_meta_bgimg_140(board_id, api_key=None, token=None):
 
     response = requests.get(url, params=params)
     response.raise_for_status()
-    data = response.json()
+    data = fastjson.loads(response.content)
 
     # backgroundImageScaled is a list of sizes
     scaled = data.get("prefs", {}).get("backgroundImageScaled", [])
@@ -72,7 +74,7 @@ def get_roblox_user_id(username):
     response = requests.post(url, json=payload)
     response.raise_for_status()
 
-    data = response.json().get("data", [])
+    data = fastjson.loads(response.content).get("data", [])
     if data:
         return data[0]["id"]
     return None
@@ -83,7 +85,7 @@ def get_group_rank_name(user_id, group_id):
     response = requests.get(url)
     response.raise_for_status()
 
-    for group in response.json()["data"]:
+    for group in fastjson.loads(response.content)["data"]:
         if group["group"]["id"] == group_id:
             return group["role"]["name"]
     return None

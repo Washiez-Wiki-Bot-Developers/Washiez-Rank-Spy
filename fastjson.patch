@@ -1,101 +1,431 @@
+From c85830642f021e68530befa98dc763328dba7171 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 02:35:46 +0000
+Subject: [PATCH] perf: fastjson backend (simdjson > orjson > json) with
+ async-safe load/save
+
+- fastjson.py: backend selection; aloads/aload_file/asave_file helpers.
+  Parsers hold the GIL, so parsing stays inline unless GIL is disabled;
+  file I/O runs in the default executor; saves are atomic (tmp + os.replace).
+- app.py/career_stats.py/commands.py/trello.py: use fastjson for JSON decode.
+- .gitignore: exempt fastjson.py from the blanket *.py rule.
+- requirements-fast.txt: optional accelerators.
+---
+ .gitignore            |   1 +
+ app.py                |  19 ++---
+ career_stats.py       |   7 +-
+ commands.py           |   5 +-
+ fastjson.py           | 194 ++++++++++++++++++++++++++++++++++++++++++
+ requirements-fast.txt |   3 +
+ trello.py             |  10 ++-
+ 7 files changed, 217 insertions(+), 22 deletions(-)
+ create mode 100644 fastjson.py
+ create mode 100644 requirements-fast.txt
+
+diff --git a/.gitignore b/.gitignore
+index 34c22eb..6ec6f68 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -4,6 +4,7 @@ __pycache__
+ .env
+ *.py
+ !main.py
++!fastjson.py
+ .env
+ bot.log
+ .env
+diff --git a/app.py b/app.py
+index adaa703..666a006 100644
+--- a/app.py
++++ b/app.py
+@@ -21,7 +21,6 @@ and starts the main event loop. Handles command-line arguments and environment-s
+ import asyncio
+ from collections import defaultdict
+ from dataclasses import dataclass, field
+-import json
+ import logging
+ import os
+ import random
+@@ -34,16 +33,12 @@ import discord
+ from discord.ext import commands
+ from discord_report_error_logs import DiscordErrorHandler
+ import dotenv
++import fastjson
+ import logging_setup
+ from roblox import RobloxUser
+ import special_patches
+ from utils import safe_publish, safe_reaction, safe_send, safe_send_and_pub
+ 
+-try:
+-    import fastjson
+-except ImportError as e:
+-    print("fastjson not avail.", str(e))
+-
+ asyncio.set_event_loop(asyncio.new_event_loop())
+ 
+ intents = discord.Intents.default()
+@@ -108,9 +103,9 @@ DATA_FILE = "info.json"
+ file_lock = asyncio.Lock()
+ 
+ try:
+-    with open(DATA_FILE, "r") as f:
+-        bot.data = json.load(f)
+-except (FileNotFoundError, json.JSONDecodeError):
++    with open(DATA_FILE, "rb") as f:
++        bot.data = fastjson.loads(f.read())
++except (FileNotFoundError, fastjson.JSONDecodeError):
+     logger.info("Data file missing or corrupt. Creating fresh.")
+     bot.data = {"user_roles": {}}
+ 
+@@ -213,8 +208,7 @@ def _compute_429_delay(headers, attempt: int, base_delay: float = RETRY_BASE_DEL
+ async def load_data():
+     async with file_lock:
+         try:
+-            with open(DATA_FILE, "rb") as f:
+-                return fastjson.loads(f.read())
++            return await fastjson.aload_file(DATA_FILE)
+         except (FileNotFoundError, fastjson.JSONDecodeError):
+             logger.info("Data file missing or corrupt. Creating fresh.")
+             return {"user_roles": {}}
+@@ -223,8 +217,7 @@ async def load_data():
+ async def save_data(data):
+     async with file_lock:
+         try:
+-            with open(DATA_FILE, "wb") as f:
+-                f.write(fastjson.dumps_bytes(data))
++            await fastjson.asave_file(DATA_FILE, data)
+             logger.info("Data saved.")
+         except Exception as e:
+             logger.error(f"Failed saving data: {e}")
+diff --git a/career_stats.py b/career_stats.py
+index 4132d34..3ea586a 100644
+--- a/career_stats.py
++++ b/career_stats.py
+@@ -32,6 +32,7 @@ import aiohttp
+ discord = ...  # Type hint stub / external import
+ import discord
+ 
++import fastjson
+ import logging_setup
+ from reverse import get_single_user_dict_from_announcements
+ import roblox
+@@ -74,7 +75,7 @@ async def fetch_roblox_user(identifier: str) -> dict[str, any] | None:
+             async with session.get(url) as response:
+                 if response.status != 200:
+                     return None
+-                return await response.json()
++                return await response.json(loads=fastjson.loads)
+ 
+         url = "https://users.roblox.com/v1/usernames/users"
+         async with session.post(
+@@ -82,7 +83,7 @@ async def fetch_roblox_user(identifier: str) -> dict[str, any] | None:
+         ) as response:
+             if response.status != 200:
+                 return None
+-            result = await response.json()
++            result = await response.json(loads=fastjson.loads)
+             data = result.get("data", [])
+             return data[0] if data else None
+ 
+@@ -107,7 +108,7 @@ async def fetch_roblox_avatar(user_id: str) -> str | None:
+             ) as response:
+                 if response.status != 200:
+                     return None
+-                result = await response.json()
++                result = await response.json(loads=fastjson.loads)
+                 data = result.get("data", [{}])
+                 return data[0].get("imageUrl")
+     except (aiohttp.ClientError, asyncio.TimeoutError):
+diff --git a/commands.py b/commands.py
+index ab13541..67c6dd1 100644
+--- a/commands.py
++++ b/commands.py
+@@ -10,6 +10,7 @@ from discord import Embed, Color
+ from discord.ui import View, Button
+ from discord.ext import commands
+ 
++import fastjson
+ import logging_setup
+ from app import (
+     ALL_M_RANKS_LIST,
+@@ -530,7 +531,7 @@ def setup(bot: MyBot):
+                         if resp.status != 200:
+                             logger.error(f"Failed to fetch role members: {resp.status}")
+                             break
+-                        res_json = await resp.json()
++                        res_json = await resp.json(loads=fastjson.loads)
+                         
+                         target_users.extend(res_json.get("data", []))
+                         cursor = res_json.get("nextPageCursor")
+@@ -620,7 +621,7 @@ def setup(bot: MyBot):
+                         try:
+                             async with session.get(f"https://users.roblox.com/v1/users/{user_id}") as resp:
+                                 if resp.status == 200:
+-                                    user_json = await resp.json()
++                                    user_json = await resp.json(loads=fastjson.loads)
+                                     username = user_json.get("name", f"User_{user_id}")
+                         except aiohttp.ClientError as e:
+                             logger.warning(f"Failed to fetch username for {user_id}: {e}")
+diff --git a/fastjson.py b/fastjson.py
+new file mode 100644
+index 0000000..8ffd490
+--- /dev/null
++++ b/fastjson.py
+@@ -0,0 +1,194 @@
++"""
++# fastjson.py
++JSON backend selection for Rankspy (Washiez Variant).
++
++Parsing prefers, in order:
++    1. pysimdjson (SIMD-accelerated parser)
++    2. orjson
++    3. the standard library ``json`` module
++
++Serialising prefers orjson, then stdlib ``json`` (simdjson cannot serialise).
++
++Both accelerators are optional (see requirements-fast.txt); with neither
++installed this module behaves exactly like stdlib ``json``.
++
++Set the environment variable ``RANKSPY_JSON_BACKEND`` to ``simdjson``,
++``orjson`` or ``json`` to force a backend (useful for debugging/benchmarks).
++
++Asyncio helpers (``aloads``, ``aload_file``, ``asave_file``)
++------------------------------------------------------------
++simdjson, orjson and stdlib ``json`` all hold the GIL for the whole of a
++``loads``/``dumps`` call, so pushing them onto a thread does NOT unblock the
++event loop on a normal (GIL) CPython build; it only adds hop overhead. What a
++thread *can* take off the loop is file I/O, because ``read``/``write``
++syscalls release the GIL. So:
++
++* file reads/writes always run in the default executor;
++* parsing runs inline, unless the interpreter is a free-threaded build with
++  the GIL actually disabled *and* the payload is large, where a thread really
++  does run in parallel;
++* serialising always runs inline: the caller's object is live and mutated by
++  the event loop, and serialising it from another thread would race with that.
++
++Uses ``asyncio.to_thread`` where available (Python 3.9+) and falls back to
++``run_in_executor`` on 3.8, so it works on every version CI tests.
++"""
++from __future__ import annotations
++
++import asyncio
++import functools
++import json as _json
++import os
++import shutil
++import sys
++import tempfile
++from typing import Any, Callable, Optional
++
++JSONDecodeError = _json.JSONDecodeError
++
++_FORCED = os.environ.get("RANKSPY_JSON_BACKEND", "").strip().lower()
++
++try:
++    if _FORCED in ("orjson", "json"):
++        raise ImportError
++    import simdjson as _simdjson  # type: ignore  # pylint: disable=import-error
++except ImportError:
++    _simdjson = None
++
++try:
++    if _FORCED == "json":
++        raise ImportError
++    import orjson as _orjson  # type: ignore  # pylint: disable=import-error
++except ImportError:
++    _orjson = None
++
++if _simdjson is not None:
++    _fast_loads: Callable[[Any], Any] = _simdjson.loads
++    PARSE_BACKEND = "simdjson"
++elif _orjson is not None:
++    _fast_loads = _orjson.loads
++    PARSE_BACKEND = "orjson"
++else:
++    _fast_loads = _json.loads
++    PARSE_BACKEND = "json"
++
++DUMP_BACKEND = "orjson" if _orjson is not None else "json"
++
++
++def loads(data: Any) -> Any:
++    """Parse JSON from ``str``/``bytes`` using the fastest available backend.
++
++    If the fast backend rejects the input (genuinely malformed JSON, or
++    something it is stricter about than stdlib, e.g. integers beyond 64 bits),
++    the stdlib parser gets the final say, so callers always see
++    ``json.JSONDecodeError`` for bad input and keep stdlib's leniency.
++    """
++    if _fast_loads is _json.loads:
++        return _json.loads(data)
++    try:
++        return _fast_loads(data)
++    except ValueError:
++        return _json.loads(data)
++
++
++def dumps_bytes(
++    obj: Any,
++    *,
++    indent: Optional[int] = None,
++    default: Optional[Callable[[Any], Any]] = None,
++    sort_keys: bool = False,
++) -> bytes:
++    """Serialise to UTF-8 encoded JSON bytes."""
++    if _orjson is not None and indent in (None, 2):
++        option = _orjson.OPT_NON_STR_KEYS  # match stdlib: int keys -> strings
++        if indent == 2:
++            option |= _orjson.OPT_INDENT_2
++        if sort_keys:
++            option |= _orjson.OPT_SORT_KEYS
++        try:
++            return _orjson.dumps(obj, default=default, option=option)
++        except TypeError:
++            # orjson is stricter than stdlib (non-str keys, ints > 64 bits...)
++            pass
++    return _json.dumps(
++        obj, indent=indent, default=default, sort_keys=sort_keys, ensure_ascii=False
++    ).encode("utf-8")
++
++
++def dumps(obj: Any, **kwargs: Any) -> str:
++    """Serialise to a ``str``. Accepts the same keywords as ``dumps_bytes``."""
++    return dumps_bytes(obj, **kwargs).decode("utf-8")
++
++
++# --------------------------------------------------------------------------
++# asyncio helpers
++# --------------------------------------------------------------------------
++
++# Below this size a thread hop (~50-100 us) costs more than parsing inline.
++OFFLOAD_MIN_BYTES = 256 * 1024
++
++
++def gil_enabled() -> bool:
++    """True on a normal CPython build, or if an extension re-enabled the GIL.
++
++    Evaluated at call time on purpose: on free-threaded builds, importing an
++    extension that is not free-thread-safe switches the GIL back on at runtime.
++    """
++    check = getattr(sys, "_is_gil_enabled", None)  # exists on 3.13+
++    return True if check is None else bool(check())
++
++
++_to_thread = getattr(asyncio, "to_thread", None)  # added in Python 3.9
++
++
++async def _run_blocking(func: Callable[..., Any], *args: Any) -> Any:
++    """Run ``func`` in the default executor; prefer ``asyncio.to_thread``."""
++    if _to_thread is not None:
++        return await _to_thread(func, *args)
++    loop = asyncio.get_running_loop()  # Python 3.8
++    return await loop.run_in_executor(None, functools.partial(func, *args))
++
++
++async def aloads(data: Any) -> Any:
++    """``loads`` for coroutines. Inline unless a thread would truly run in parallel."""
++    if len(data) >= OFFLOAD_MIN_BYTES and not gil_enabled():
++        return await _run_blocking(loads, data)
++    return loads(data)
++
++
++def _read_bytes(path: str) -> bytes:
++    with open(path, "rb") as f:
++        return f.read()
++
++
++def _write_atomic(path: str, payload: bytes) -> None:
++    """Write via temp file + ``os.replace`` so a crash can't leave a torn file."""
++    directory = os.path.dirname(os.path.abspath(path))
++    fd, tmp = tempfile.mkstemp(
++        dir=directory, prefix=os.path.basename(path) + ".", suffix=".tmp"
++    )
++    try:
++        with os.fdopen(fd, "wb") as f:
++            f.write(payload)
++            f.flush()
++            os.fsync(f.fileno())
++        if os.path.exists(path):
++            shutil.copymode(path, tmp)  # mkstemp creates 0600; keep original perms
++        os.replace(tmp, path)
++    except BaseException:
++        try:
++            os.unlink(tmp)
++        except OSError:
++            pass
++        raise
++
++
++async def aload_file(path: str) -> Any:
++    """Read (in a thread) and parse a JSON file without blocking on disk I/O."""
++    return await aloads(await _run_blocking(_read_bytes, path))
++
++
++async def asave_file(path: str, obj: Any, **kwargs: Any) -> None:
++    """Serialise inline (race-free), then write atomically in a thread."""
++    payload = dumps_bytes(obj, **kwargs)
++    await _run_blocking(_write_atomic, path, payload)
+diff --git a/requirements-fast.txt b/requirements-fast.txt
+new file mode 100644
+index 0000000..06c4be6
+--- /dev/null
++++ b/requirements-fast.txt
+@@ -0,0 +1,3 @@
++# Optional speedups; fastjson.py falls back to stdlib json if these are absent.
++pysimdjson>=6.0
++orjson>=3.9
+diff --git a/trello.py b/trello.py
+index 29d5f58..2a20389 100644
 --- a/trello.py
 +++ b/trello.py
-@@ -39,51 +39,89 @@
-     """
-     Fetch all cards from a specified Trello board.
+@@ -6,6 +6,8 @@ import asyncio
+ import logging
+ import requests
  
-     :param board_id: Target Trello board identifier.
-     :param api_key: Optional Trello API key override.
-     :param token: Optional Trello API token override.
-     :returns: List of card dictionaries decoded from Trello API response.
-     """
-     assert isinstance(board_id, str) and board_id.strip(), "board_id must be a non-empty string"
++import fastjson
++
+ logger = logging.getLogger(__name__)
+ 
+ # Configuration / Defaults
+@@ -40,7 +42,7 @@ def fetch_cards(board_id, api_key=None, token=None):
      logger.info(f"Fetching cards from board {board_id}")
      response.raise_for_status()
-     assert response.content is not None, "HTTP response content must not be None"
  
-     cards = fastjson.loads(response.content)
-     assert isinstance(cards, list), f"Expected list of cards, got {type(cards).__name__}"
-     return cards
+-    return response.json()
++    return fastjson.loads(response.content)
  
  
  def fetch_meta_bgimg_140(board_id, api_key=None, token=None):
-     """
-     Retrieve scaled background image metadata for a Trello board.
+@@ -53,7 +55,7 @@ def fetch_meta_bgimg_140(board_id, api_key=None, token=None):
  
-     :param board_id: Target Trello board identifier.
-     :param api_key: Optional Trello API key override.
-     :param token: Optional Trello API token override.
-     :returns: Scaled background image URL or metadata entry.
-     """
-     assert isinstance(board_id, str) and board_id.strip(), "board_id must be a non-empty string"
      response = requests.get(url, params=params)
      response.raise_for_status()
-     assert response.content is not None, "HTTP response content must not be None"
+-    data = response.json()
++    data = fastjson.loads(response.content)
  
-     data = fastjson.loads(response.content)
-     assert isinstance(data, dict), f"Expected board metadata dict, got {type(data).__name__}"
- 
-+    prefs = data.get("prefs", {})
-+    assert isinstance(prefs, dict), "prefs must be a dict"
      # backgroundImageScaled is a list of sizes
--    scaled = data.get("prefs", {}).get("backgroundImageScaled", [])
-+    scaled = prefs.get("backgroundImageScaled", [])
-     assert isinstance(scaled, list), "backgroundImageScaled must be a list"
-+    return scaled
- 
- 
- def get_roblox_user_id(username):
-     """
-     Resolve a Roblox username to its numeric user ID.
- 
-     :param username: Roblox account username.
-     :returns: Numeric user ID if found, otherwise ``None``.
-     """
-     assert isinstance(username, str) and username.strip(), "username must be a non-empty string"
+     scaled = data.get("prefs", {}).get("backgroundImageScaled", [])
+@@ -72,7 +74,7 @@ def get_roblox_user_id(username):
      response = requests.post(url, json=payload)
      response.raise_for_status()
-     assert response.content is not None, "HTTP response content must not be None"
  
-     parsed = fastjson.loads(response.content)
-     assert isinstance(parsed, dict), f"Expected response dict, got {type(parsed).__name__}"
-     data = parsed.get("data", [])
-     assert isinstance(data, list), "data field must be a list"
- 
+-    data = response.json().get("data", [])
++    data = fastjson.loads(response.content).get("data", [])
      if data:
--        assert "id" in data[0], "User record missing 'id' field"
-+        assert isinstance(data[0], dict) and "id" in data[0], "User record missing 'id' field"
-         user_id = data[0]["id"]
-         assert isinstance(user_id, int) and user_id > 0, "Roblox user ID must be a positive int"
-         return user_id
+         return data[0]["id"]
      return None
- 
- 
- def get_group_rank_name(user_id, group_id):
-     """
-     Retrieve a user's role name within a specific Roblox group.
- 
-     :param user_id: Numeric Roblox user identifier.
-     :param group_id: Numeric Roblox group identifier.
-     :returns: Role name string if user is in group, otherwise ``None``.
-     """
-     assert isinstance(user_id, int) and user_id > 0, "user_id must be a positive integer"
-     assert isinstance(group_id, int) and group_id > 0, "group_id must be a positive integer"
+@@ -83,7 +85,7 @@ def get_group_rank_name(user_id, group_id):
      response = requests.get(url)
      response.raise_for_status()
-     assert response.content is not None, "HTTP response content must not be None"
  
-     parsed = fastjson.loads(response.content)
-     assert isinstance(parsed, dict) and "data" in parsed, "Response missing 'data' key"
-     assert isinstance(parsed["data"], list), "'data' must be a list of group entries"
- 
-     for group in parsed["data"]:
-         assert isinstance(group, dict) and "group" in group and "role" in group, "Malformed group entry"
--        if group["group"]["id"] == group_id:
-+        assert isinstance(group["group"], dict) and "id" in group["group"], "Malformed 'group' object"
-+        assert isinstance(group["role"], dict) and "name" in group["role"], "Malformed 'role' object"
-+        if group["group"]["id"] == group_id:
-             role_name = group["role"]["name"]
-             assert isinstance(role_name, str), "Role name must be a string"
-             return role_name
+-    for group in response.json()["data"]:
++    for group in fastjson.loads(response.content)["data"]:
+         if group["group"]["id"] == group_id:
+             return group["role"]["name"]
      return None
+-- 
+2.43.0
+
+
+

@@ -1,0 +1,3 @@
+# Optional speedups; fastjson.py falls back to stdlib json if these are absent.
+pysimdjson>=6.0
+orjson>=3.9
