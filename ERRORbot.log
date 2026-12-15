@@ -210399,3 +210399,4 @@ TypeError: cannot unpack non-iterable bool object
 2026-12-15 20:38:41,933 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-15 20:38:54,433 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-15 20:38:58,751 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-15 21:30:43,578 [career_stats] ERROR: Error fetching announcement record for lcndonstreetyou: 403 Forbidden (error code: 50001): Missing Access
