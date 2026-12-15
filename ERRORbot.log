@@ -210388,3 +210388,11 @@ TypeError: cannot unpack non-iterable bool object
 2026-12-15 02:39:53,785 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-15 02:41:57,204 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-15 02:42:09,848 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-15 05:15:05,184 [bot] ERROR: ‼️ monitor_role_changes crashed: cannot unpack non-iterable bool object
+Traceback (most recent call last):
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 540, in safe_monitor_wrapper
+    await monitor_role_changes(disallowed_rank_names)
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 449, in monitor_role_changes
+    sp_ok, sp_save = special_patches.check_user(user, current_rank, prev_role_name, action)
+    ^^^^^^^^^^^^^^
+TypeError: cannot unpack non-iterable bool object
