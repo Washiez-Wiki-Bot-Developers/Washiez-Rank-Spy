@@ -446,7 +446,7 @@ async def monitor_role_changes(disallowed_rank_names=None):
 
                     # 2. Early exit: Special patch filter
                     logger.info(f"Special condition check: {user['username']} {current_rank} <- {prev_role_name} ({action})")
-                    sp_ok, sp_save = special_patches.check_user(user, current_rank, prev_role_name, action)
+                    sp_ok = special_patches.check_user(user, current_rank, prev_role_name, action)
                     if not sp_ok:
                         #data["user_roles"][user_id] = role["id"]
                         users_checked += 1
@@ -649,3 +649,4 @@ if __name__ == "__main__":
         bot.run(TOKEN)
     except Exception as e:
         logger.error(f"Error running bot: {e}")
+
