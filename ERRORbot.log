@@ -210445,3 +210445,4 @@ Traceback (most recent call last):
     raise asyncio.TimeoutError from exc_val
 TimeoutError
 2026-12-17 01:24:37,774 [career_stats] ERROR: Error fetching announcement record for atusa12344: 403 Forbidden (error code: 50001): Missing Access
+2026-12-17 03:14:23,587 [career_stats] ERROR: Error fetching announcement record for starynvghts: 403 Forbidden (error code: 50001): Missing Access
