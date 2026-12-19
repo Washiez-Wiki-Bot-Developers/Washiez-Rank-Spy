@@ -210516,3 +210516,4 @@ Traceback (most recent call last):
   File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/venv/lib/python3.14/site-packages/discord/http.py", line 387, in request
     raise Forbidden(response, data)
 discord.errors.Forbidden: 403 Forbidden (error code: 50001): Missing Access
+2026-12-19 23:45:04,030 [career_stats] ERROR: Error fetching announcement record for wishingvanilla: 403 Forbidden (error code: 50001): Missing Access
