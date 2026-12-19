@@ -210488,3 +210488,31 @@ Traceback (most recent call last):
 RuntimeError: Too many 5xx errors (last HTTP 503) for https://groups.roblox.com/v1/groups/10261023/roles/61222193/users?limit=100&sortOrder=Asc&cursor=eyJrZXkiOiJpZF8yendBQUFZNHVXdHhfenpyQUdCcENxODNnIiwic29ydE9yZGVyIjoiQXNjIiwicGFnaW5nRGlyZWN0aW9uIjoiRm9yd2FyZCIsInBhZ2VOdW1iZXIiOjEsImRpc2NyaW1pbmF0b3IiOiJncm91cElkOjEwMjYxMDIzcm9sZVNldElkOjYxMjIyMTkzIiwiY291bnQiOjEwMH0KMjZiY2ZiNzAwOWJmZWVlN2RkZmIwZjJhMjEyZjMwYjU5OWZiNmEwMmYyMzQzODQzYTkzNzY4MzJlODc5YjhlMA==
 2026-12-19 21:50:49,426 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-19 22:15:08,547 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-19 23:41:59,097 [bot.commands] ERROR: check failed
+Traceback (most recent call last):
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/commands.py", line 392, in check
+    embeds_chain, view_chain = await chain_check_main(
+                               ^^^^^^^^^^^^^^^^^^^^^^^
+        interaction, username, group_id
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/commands.py", line 173, in chain_check_main
+    history_data = await get_single_user_dict_from_announcements(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+    )
+    ^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/reverse.py", line 282, in get_single_user_dict_from_announcements
+    hits = await search_by_author(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+        bot, guild_id, author_id, limit=100, content=target_rob_id
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/reverse.py", line 146, in search_by_author
+    data = await bot.http.request(route, params=params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/venv/lib/python3.14/site-packages/discord/http.py", line 387, in request
+    raise Forbidden(response, data)
+discord.errors.Forbidden: 403 Forbidden (error code: 50001): Missing Access
