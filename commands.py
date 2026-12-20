@@ -402,53 +402,8 @@ def setup(bot: MyBot):
         except Exception as e:
             logger.exception("check failed")
             await interaction.followup.send(
-                f"An error occurred while processing your request.\n{str(e)}"
-            )
+                f"An error occurred while processing your request.\n{str(e)}")
             return False
-
-    @bot.slash_command(
-        name="check_user_roles",
-        description="Check which roles a user have and compare",
-        guild_ids=[1113097535796560014],
-    )
-    async def check_user_roles(ctx: discord.ApplicationContext, roblox_username: str):
-        await ctx.defer()
-
-        try:
-            data = ctx.bot.data
-            roles_dict = ctx.bot.roles_dict  # Expected format: {role_id: role_name}
-
-            name_to_id = {v: k for k, v in roles_dict.items()}
-
-            logger.info(f"role_checking invoked for {roblox_username}.")
-            rblx_usr = await RobloxUser.create(roblox_username)
-
-            curr_rank = await rblx_usr.get_rank(10261023)
-
-            if not curr_rank:
-                await ctx.followup.send("User has no roles found in the group.")
-                return
-
-            current_rank = curr_rank["role_name"]
-            user_id = str(rblx_usr._user_id)
-            current_index = get_rank_index(current_rank)
-            current_role_id = name_to_id.get(current_rank)
-
-            prev_role_name = "N/A"
-            prev_role_id = "N/A"
-
-            if user_id in data["user_roles"]:
-                prev_role_id = data["user_roles"][user_id]
-                prev_role_name = roles_dict.get(prev_role_id, "Unknown")
-
-            await ctx.followup.send(
-                f"Current Rank: {current_rank} (ID: {current_role_id})\n"
-                f"Previous Rank: {prev_role_name} (ID: {prev_role_id})"
-            )
-        except Exception as e:
-            logger.exception("check_user_roles failed")
-            await ctx.followup.send(f"An error occurred: {str(e)}")
-    
     logger.debug("Registering commands: check_role_users...")
     import asyncio
     import aiohttp  # Or aiohttp session if fetch_roles uses async HTTP client
@@ -705,6 +660,105 @@ def setup(bot: MyBot):
             logger.exception("check_role_users failed")
             await ctx.followup.send(f"An error occurred: {str(e)}")
             
+    @bot.slash_command(
+        name="check_user_roles",
+        description="Check which roles a user have and compare",
+        guild_ids=[1113097535796560014],
+    )
+    async def check_user_roles(
+        ctx: discord.ApplicationContext,
+        roblox_username: str,
+        announce: discord.Option(
+            bool,
+            description="Announce the rank change in the rank channel",
+            default=False,
+        ),
+    ):
+        await ctx.defer()
+
+        try:
+            data = ctx.bot.data
+            roles_dict = ctx.bot.roles_dict  # Expected format: {role_id: role_name}
+
+            name_to_id = {v: k for k, v in roles_dict.items()}
+
+            logger.info(f"role_checking invoked for {roblox_username}.")
+            rblx_usr = await RobloxUser.create(roblox_username)
+
+            curr_rank = await rblx_usr.get_rank(10261023)
+
+            if not curr_rank:
+                await ctx.followup.send("User has no roles found in the group.")
+                return
+
+            current_rank = curr_rank["role_name"]
+            user_id = str(rblx_usr._user_id)
+            username = rblx_usr._username
+            current_index = get_rank_index(current_rank)
+            current_role_id = name_to_id.get(current_rank)
+
+            prev_role_name = "N/A"
+            prev_role_id = "N/A"
+
+            if user_id in data["user_roles"]:
+                prev_role_id = data["user_roles"][user_id]
+                prev_role_name = roles_dict.get(prev_role_id, "Unknown")
+
+            prev_index = get_rank_index(prev_role_name)
+
+            reply = (
+                f"Current Rank: {current_rank} (ID: {current_role_id})\n"
+                f"Previous Rank: {prev_role_name} (ID: {prev_role_id})"
+            )
+
+            # --- Announcing ---
+            if announce:
+                if not ctx.author.guild_permissions.administrator:
+                    reply += "\n\n⚠️ Only administrators can use the announce option."
+                elif current_role_id is None:
+                    reply += "\n\n⚠️ Not announced: the current rank is not tracked."
+                elif prev_role_id == "N/A":
+                    # First time we see this user: save the rank, no announcement.
+                    data["user_roles"][user_id] = current_role_id
+                    await save_data(data)
+                    reply += "\n\nℹ️ No previous rank. The current rank is now saved."
+                elif current_index == -1 or prev_index == -1 or current_index == prev_index:
+                    reply += "\n\nℹ️ No rank change. Nothing to announce."
+                else:
+                    action = "promoted" if current_index > prev_index else "demoted"
+
+                    if not special_patches.check_user(
+                        {"userId": int(user_id)}, current_rank, prev_role_name, action
+                    ):
+                        reply += "\n\nℹ️ Not announced: ignored by a special patch."
+                    else:
+                        channel_id, mention = get_rank_category_and_mention(current_rank)
+
+                        if not channel_id:
+                            reply += "\n\n⚠️ Not announced: no channel found for this rank."
+                        else:
+                            profile_link = (
+                                f"[{username}](<https://www.roblox.com/users/{user_id}/profile>)"
+                            )
+                            message = (
+                                f"{profile_link} has been {action} from "
+                                f"{prev_role_name} to {current_rank} {mention}"
+                            )
+                            await safe_send_and_pub(
+                                message=message, channel_id=channel_id, bot=bot
+                            )
+
+                            data["user_roles"][user_id] = current_role_id
+                            await save_data(data)
+
+                            reply += f"\n\n📣 Announced: **{action.capitalize()}**."
+
+            await ctx.followup.send(reply)
+        except Exception as e:
+            logger.exception("check_user_roles failed")
+            await ctx.followup.send(f"An error occurred: {str(e)}")
+
+
     logger.debug("Registering commands: role_checking...")
     @bot.slash_command(
         name="role_checking",
