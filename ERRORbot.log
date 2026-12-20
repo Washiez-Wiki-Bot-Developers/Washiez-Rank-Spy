@@ -210531,3 +210531,8 @@ Traceback (most recent call last):
     raise ValueError(f"Username '{username}' not found.")
 ValueError: Username 'mikegonefishing' not found.
 2026-12-20 14:28:29,270 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-20 14:31:32,713 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-20 14:32:15,293 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-20 14:32:22,047 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-20 14:32:40,827 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-20 14:33:30,580 [bot.commands] ERROR: Failed to fetch role members: 429
