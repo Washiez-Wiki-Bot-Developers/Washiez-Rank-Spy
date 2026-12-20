@@ -210530,3 +210530,4 @@ Traceback (most recent call last):
   File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/roblox.py", line 190, in _fetch_user_id_from_username
     raise ValueError(f"Username '{username}' not found.")
 ValueError: Username 'mikegonefishing' not found.
+2026-12-20 14:28:29,270 [bot.commands] ERROR: Failed to fetch role members: 429
