@@ -210517,3 +210517,5 @@ Traceback (most recent call last):
     raise Forbidden(response, data)
 discord.errors.Forbidden: 403 Forbidden (error code: 50001): Missing Access
 2026-12-19 23:45:04,030 [career_stats] ERROR: Error fetching announcement record for wishingvanilla: 403 Forbidden (error code: 50001): Missing Access
+2026-12-20 11:01:52,146 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-20 11:01:56,772 [bot.commands] ERROR: Failed to fetch role members: 429
