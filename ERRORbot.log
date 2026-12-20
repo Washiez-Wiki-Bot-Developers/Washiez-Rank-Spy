@@ -210536,3 +210536,4 @@ ValueError: Username 'mikegonefishing' not found.
 2026-12-20 14:32:22,047 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-20 14:32:40,827 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-20 14:33:30,580 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-20 19:37:22,147 [bot.commands] ERROR: Failed to fetch role members: 429
