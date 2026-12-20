@@ -659,7 +659,9 @@ def setup(bot: MyBot):
         except Exception as e:
             logger.exception("check_role_users failed")
             await ctx.followup.send(f"An error occurred: {str(e)}")
-            
+    
+    DEFAULT_RANKS = {"Customer", "Guest"}  # Ranks that mean "not in the group"
+
     @bot.slash_command(
         name="check_user_roles",
         description="Check which roles a user have and compare",
@@ -668,11 +670,11 @@ def setup(bot: MyBot):
     async def check_user_roles(
         ctx: discord.ApplicationContext,
         roblox_username: str,
-        announce: discord.Option(
-            bool,
-            description="Announce the rank change in the rank channel",
-            default=False,
-        ),
+        # announce: discord.Option(
+        #     bool,
+        #     description="Announce the rank change in the rank channel",
+        #     default=False,
+        # ),
     ):
         await ctx.defer()
 
@@ -712,52 +714,72 @@ def setup(bot: MyBot):
             )
 
             # --- Announcing ---
-            if announce:
-                if not ctx.author.guild_permissions.administrator:
-                    reply += "\n\n⚠️ Only administrators can use the announce option."
-                elif current_role_id is None:
-                    reply += "\n\n⚠️ Not announced: the current rank is not tracked."
-                elif prev_role_id == "N/A":
-                    # First time we see this user: save the rank, no announcement.
+            #if announce:
+            profile_link = f"[{username}](<https://www.roblox.com/users/{user_id}/profile>)"
+            if not ctx.author.guild_permissions.administrator:
+                reply += "\n\n⚠️ Only administrators can use the announce option."
+            elif prev_role_id == "N/A":
+                # First time we see this user.
+                if current_role_id is not None:
                     data["user_roles"][user_id] = current_role_id
                     await save_data(data)
                     reply += "\n\nℹ️ No previous rank. The current rank is now saved."
-                elif current_index == -1 or prev_index == -1 or current_index == prev_index:
-                    reply += "\n\nℹ️ No rank change. Nothing to announce."
                 else:
-                    action = "promoted" if current_index > prev_index else "demoted"
-
-                    if not special_patches.check_user(
-                        {"userId": int(user_id)}, current_rank, prev_role_name, action
-                    ):
-                        reply += "\n\nℹ️ Not announced: ignored by a special patch."
+                    reply += "\n\nℹ️ No previous rank. Nothing to announce."
+            elif current_rank in DEFAULT_RANKS:
+                # --- User LEFT the rank (now has the default rank) ---
+                action = "left"
+                if prev_index == -1:
+                    reply += "\n\nℹ️ The previous rank is not a tracked rank. Nothing to announce."
+                elif not special_patches.check_user(
+                    {"userId": int(user_id)}, current_rank, prev_role_name, action
+                ):
+                    reply += "\n\nℹ️ Not announced: ignored by a special patch."
+                else:
+                    # Use the channel of the rank the user left
+                    channel_id, _ = get_rank_category_and_mention(prev_role_name)
+                    if not channel_id:
+                        reply += "\n\n⚠️ Not announced: no channel found for the previous rank."
                     else:
-                        channel_id, mention = get_rank_category_and_mention(current_rank)
-
-                        if not channel_id:
-                            reply += "\n\n⚠️ Not announced: no channel found for this rank."
-                        else:
-                            profile_link = (
-                                f"[{username}](<https://www.roblox.com/users/{user_id}/profile>)"
-                            )
-                            message = (
-                                f"{profile_link} has been {action} from "
-                                f"{prev_role_name} to {current_rank} {mention}"
-                            )
-                            await safe_send_and_pub(
-                                message=message, channel_id=channel_id, bot=bot
-                            )
-
-                            data["user_roles"][user_id] = current_role_id
-                            await save_data(data)
-
-                            reply += f"\n\n📣 Announced: **{action.capitalize()}**."
-
+                        message = f"{profile_link} has {action} {prev_role_name}"
+                        await safe_send_and_pub(
+                            message=message, channel_id=channel_id, bot=bot
+                        )
+                        # The default rank has no ID in roles_dict, so remove the user
+                        # from the saved data. This stops a second announcement.
+                        data["user_roles"].pop(user_id, None)
+                        await save_data(data)
+                        reply += f"\n\n📣 Announced: **Left** {prev_role_name}."
+            elif current_role_id is None:
+                reply += "\n\n⚠️ Not announced: the current rank is not tracked."
+            elif current_index == -1 or prev_index == -1 or current_index == prev_index:
+                reply += "\n\nℹ️ No rank change. Nothing to announce."
+            else:
+                # --- Promotion or demotion ---
+                action = "promoted" if current_index > prev_index else "demoted"
+                if not special_patches.check_user(
+                    {"userId": int(user_id)}, current_rank, prev_role_name, action
+                ):
+                    reply += "\n\nℹ️ Not announced: ignored by a special patch."
+                else:
+                    channel_id, mention = get_rank_category_and_mention(current_rank)
+                    if not channel_id:
+                        reply += "\n\n⚠️ Not announced: no channel found for this rank."
+                    else:
+                        message = (
+                            f"{profile_link} has been {action} from "
+                            f"{prev_role_name} to {current_rank} {mention}"
+                        )
+                        await safe_send_and_pub(
+                            message=message, channel_id=channel_id, bot=bot
+                        )
+                        data["user_roles"][user_id] = current_role_id
+                        await save_data(data)
+                        reply += f"\n\n📣 Announced: **{action.capitalize()}**."
             await ctx.followup.send(reply)
         except Exception as e:
             logger.exception("check_user_roles failed")
             await ctx.followup.send(f"An error occurred: {str(e)}")
-
 
     logger.debug("Registering commands: role_checking...")
     @bot.slash_command(

@@ -628,13 +628,13 @@ async def on_ready():
         logger.info("Starting monitor_role_changes task restricted to HO+...")
         all_lower_HO = []
         all_lower_HO.extend(LOW_RANKS)
-        all_lower_HO.extend(MID_RANKS) #TEMP 13.12.26
-        all_lower_HO.extend(HIGH_RANKS)
+        #all_lower_HO.extend(MID_RANKS) #TEMP 13.12.26
+        #all_lower_HO.extend(HIGH_RANKS)
         ##all_lower_HO.remove("Shift Leader")
         ##all_lower_HO.remove("Supervisor")
-        #all_lower_HO.remove("Head Operator")
+        all_lower_HO.remove("Head Operator")
         all_lower_HO.append("Member")
-        all_lower_HO.remove("Junior Director")
+        ##all_lower_HO.remove("Junior Director")
 
         role_monitor_task = bot.loop.create_task(safe_monitor_wrapper(all_lower_HO))
     else:
