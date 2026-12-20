@@ -210519,3 +210519,14 @@ discord.errors.Forbidden: 403 Forbidden (error code: 50001): Missing Access
 2026-12-19 23:45:04,030 [career_stats] ERROR: Error fetching announcement record for wishingvanilla: 403 Forbidden (error code: 50001): Missing Access
 2026-12-20 11:01:52,146 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-20 11:01:56,772 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-20 14:24:24,234 [bot.commands] ERROR: check_user_roles failed
+Traceback (most recent call last):
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/commands.py", line 424, in check_user_roles
+    rblx_usr = await RobloxUser.create(roblox_username)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/roblox.py", line 373, in create
+    self._user_id = await self._fetch_user_id_from_username(self._username)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/roblox.py", line 190, in _fetch_user_id_from_username
+    raise ValueError(f"Username '{username}' not found.")
+ValueError: Username 'mikegonefishing' not found.
