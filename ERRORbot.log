@@ -210538,3 +210538,6 @@ ValueError: Username 'mikegonefishing' not found.
 2026-12-20 14:33:30,580 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-20 19:37:22,147 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-20 23:03:22,596 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-23 22:25:36,549 [career_stats] ERROR: Error fetching announcement record for Enishkitty: 403 Forbidden (error code: 50001): Missing Access
+2026-12-23 22:26:24,328 [career_stats] ERROR: Error fetching announcement record for lx2ms: 403 Forbidden (error code: 50001): Missing Access
+2026-12-23 22:26:37,913 [career_stats] ERROR: Error fetching announcement record for nightfclls: 403 Forbidden (error code: 50001): Missing Access
