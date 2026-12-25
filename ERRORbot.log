@@ -210541,3 +210541,23 @@ ValueError: Username 'mikegonefishing' not found.
 2026-12-23 22:25:36,549 [career_stats] ERROR: Error fetching announcement record for Enishkitty: 403 Forbidden (error code: 50001): Missing Access
 2026-12-23 22:26:24,328 [career_stats] ERROR: Error fetching announcement record for lx2ms: 403 Forbidden (error code: 50001): Missing Access
 2026-12-23 22:26:37,913 [career_stats] ERROR: Error fetching announcement record for nightfclls: 403 Forbidden (error code: 50001): Missing Access
+2026-12-25 21:20:20,862 [bot] ERROR: ‼️ monitor_role_changes crashed: Too many 5xx errors (last HTTP 503) for https://groups.roblox.com/v1/groups/10261023/roles/61222193/users?limit=100&sortOrder=Asc&cursor=eyJrZXkiOiJpZF8yendBQUFaeHJWZzdnenpWSmpkQnRnN1pmIiwic29ydE9yZGVyIjoiQXNjIiwicGFnaW5nRGlyZWN0aW9uIjoiRm9yd2FyZCIsInBhZ2VOdW1iZXIiOjEsImRpc2NyaW1pbmF0b3IiOiJncm91cElkOjEwMjYxMDIzcm9sZVNldElkOjYxMjIyMTkzIiwiY291bnQiOjEwMH0KMTdkZjI2ZDlkYWQyYjhkNWY4OTMyMTY1NDViOTdlMWY5OGNiNjNhODA0OTgyYjdjN2Y0MTIyMmI2NTE0Y2UzNA==
+Traceback (most recent call last):
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 540, in safe_monitor_wrapper
+    await monitor_role_changes(disallowed_rank_names)
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 417, in monitor_role_changes
+    users = await fetch_users_in_role(
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 347, in fetch_users_in_role
+    data = await _roblox_get_json(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+        session, url, bucket=bucket, pacer=pacer, allow_roproxy_fallback=True
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/app.py", line 301, in _roblox_get_json
+    raise RuntimeError(f"Too many 5xx errors (last HTTP {status}) for {target_url}")
+RuntimeError: Too many 5xx errors (last HTTP 503) for https://groups.roblox.com/v1/groups/10261023/roles/61222193/users?limit=100&sortOrder=Asc&cursor=eyJrZXkiOiJpZF8yendBQUFaeHJWZzdnenpWSmpkQnRnN1pmIiwic29ydE9yZGVyIjoiQXNjIiwicGFnaW5nRGlyZWN0aW9uIjoiRm9yd2FyZCIsInBhZ2VOdW1iZXIiOjEsImRpc2NyaW1pbmF0b3IiOiJncm91cElkOjEwMjYxMDIzcm9sZVNldElkOjYxMjIyMTkzIiwiY291bnQiOjEwMH0KMTdkZjI2ZDlkYWQyYjhkNWY4OTMyMTY1NDViOTdlMWY5OGNiNjNhODA0OTgyYjdjN2Y0MTIyMmI2NTE0Y2UzNA==
