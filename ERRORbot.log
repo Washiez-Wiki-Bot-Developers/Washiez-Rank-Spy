@@ -210650,3 +210650,4 @@ Traceback (most recent call last):
   File "/root/CascadeProjects/WashiezWikiBotDevelopers/Washiez-Rank-Spy/venv/lib/python3.14/site-packages/aiohttp/helpers.py", line 759, in __exit__
     raise asyncio.TimeoutError from exc_val
 TimeoutError
+2026-12-27 15:28:28,194 [bot.commands] ERROR: Failed to fetch role members: 429
