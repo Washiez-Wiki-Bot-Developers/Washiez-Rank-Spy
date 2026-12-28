@@ -210651,3 +210651,7 @@ Traceback (most recent call last):
     raise asyncio.TimeoutError from exc_val
 TimeoutError
 2026-12-27 15:28:28,194 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-28 08:55:32,971 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-28 08:55:40,837 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-28 08:55:47,141 [bot.commands] ERROR: Failed to fetch role members: 429
+2026-12-28 08:55:53,260 [bot.commands] ERROR: Failed to fetch role members: 429
