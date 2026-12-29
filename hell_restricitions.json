@@ -55,5 +55,13 @@
             "rank_from": "Assistant Director",
             "rank_to": "Shift Leader"
         }
+    },
+    "7357625489": {
+        "restricted": true,
+        "reason": "spamming",
+        "restriction": {
+            "rank_from": "Assistant Manager",
+            "rank_to": "General Manager"
+        }
     }
 }
