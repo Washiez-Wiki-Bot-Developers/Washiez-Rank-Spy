@@ -58,7 +58,7 @@
     },
     "7357625489": {
         "restricted": true,
-        "reason": "spamming",
+        "reason": "BROKEN :(",
         "restriction": {
             "rank_from": "Assistant Manager",
             "rank_to": "General Manager"
