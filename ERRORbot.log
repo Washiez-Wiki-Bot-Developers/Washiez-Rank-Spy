@@ -210658,3 +210658,6 @@ TimeoutError
 2026-12-29 23:48:34,468 [bot.commands] ERROR: Failed to fetch role members: 429
 2026-12-29 23:48:52,408 [bot.commands] ERROR: Failed to fetch role members: 429
 2027-01-01 04:42:27,338 [bot] ERROR: Error running bot: Session is closed
+2027-01-01 22:26:17,735 [bot.commands] ERROR: Failed to fetch role members: 429
+2027-01-01 22:26:25,453 [bot.commands] ERROR: Failed to fetch role members: 429
+2027-01-01 22:26:57,072 [bot.commands] ERROR: Failed to fetch role members: 429
